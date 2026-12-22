@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Editorial — GaiaCity</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/images/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin-body">
+  <!-- Ecrã de início de sessão -->
+  <div id="login-view" class="login-view">
+    <div class="login-art">
+      <a class="login-brand" href="/">
+        <img src="/images/logo.svg" alt="">
+        <span>GAIA<em>CITY</em><small>Painel Editorial</small></span>
+      </a>
+      <div class="login-art-content">
+        <span class="login-kicker">Área reservada à redação</span>
+        <h1>As notícias da cidade começam aqui.</h1>
+        <p>Escreva, edite e publique notícias e reportagens no portal GaiaCity.</p>
+      </div>
+      <a class="login-back" href="/">← Voltar ao site público</a>
+    </div>
+
+    <div class="login-panel">
+      <form id="login-form" class="login-card" novalidate>
+        <div class="login-card-head">
+          <img src="/images/logo.svg" alt="" class="login-logo">
+          <div>
+            <h2>Painel Editorial</h2>
+            <p>Introduza a palavra-passe para continuar.</p>
+          </div>
+        </div>
+        <label class="field">
+          <span>Palavra-passe</span>
+          <div class="password-wrap">
+            <input type="password" id="login-password" name="password" autocomplete="current-password" placeholder="••••••••••" required>
+            <button type="button" class="password-toggle" id="password-toggle" aria-label="Mostrar palavra-passe" title="Mostrar palavra-passe">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </label>
+        <p class="form-error" id="login-error" hidden></p>
+        <button type="submit" class="btn btn-gold btn-block" id="login-submit">Entrar no painel</button>
+        <p class="login-hint">Acesso restrito à equipa editorial. A sessão permanece ativa durante 8 horas.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Aplicação -->
+  <div id="app-view" class="app-shell" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="/" class="brand">
+          <img src="/images/logo.svg" alt="">
+          <span>GAIA<em>CITY</em><small>Painel Editorial</small></span>
+        </a>
+        <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Fechar menu">×</button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Navegação do painel">
+        <div class="side-label">Gestão</div>
+        <button class="side-link active" type="button" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Visão geral</span>
+        </button>
+        <button class="side-link" type="button" data-view="articles">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+          <span>Conteúdos</span>
+          <span class="side-count" id="side-count">0</span>
+        </button>
+        <button class="side-link" type="button" data-view="new">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          <span>Novo conteúdo</span>
+        </button>
+
+        <div class="side-divider"></div>
+        <div class="side-label">Filtrar por tipo</div>
+        <button class="side-link side-sublink" type="button" data-view="articles" data-filter-type="noticia">
+          <span class="side-dot dot-noticia"></span>
+          <span>Notícias</span>
+        </button>
+        <button class="side-link side-sublink" type="button" data-view="articles" data-filter-type="reportagem">
+          <span class="side-dot dot-reportagem"></span>
+          <span>Reportagens</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/" target="_blank" rel="noopener" class="side-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+          <span>Ver site público</span>
+        </a>
+        <button class="side-link side-logout" type="button" id="logout-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          <span>Terminar sessão</span>
+        </button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Abrir menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div>
+            <span class="topbar-eyebrow" id="topbar-eyebrow">Painel Editorial</span>
+            <h1 class="topbar-title" id="topbar-title">Visão geral</h1>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <a href="/" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ver site ↗</a>
+          <button class="btn btn-gold btn-sm" type="button" id="new-article-btn">+ Novo conteúdo</button>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <!-- Visão geral -->
+        <section class="view" id="view-dashboard">
+          <div class="welcome-banner">
+            <div>
+              <span class="welcome-kicker">Painel Editorial</span>
+              <h2>Bem-vindo de volta.</h2>
+              <p>Gira as notícias e reportagens do portal GaiaCity. Publique conteúdos novos ou atualize os existentes.</p>
+            </div>
+            <div class="welcome-actions">
+              <button class="btn btn-gold" type="button" data-goto="new">+ Criar conteúdo</button>
+              <button class="btn btn-light" type="button" data-goto="articles">Ver conteúdos</button>
+            </div>
+          </div>
+
+          <div class="stats-grid" id="stats-grid"></div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Conteúdos recentes</h2>
+                <p>Os últimos conteúdos criados ou atualizados pela redação.</p>
+              </div>
+              <button class="btn btn-outline btn-sm" type="button" data-goto="articles">Ver todos</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Conteúdo</th>
+                    <th>Tipo</th>
+                    <th>Estado</th>
+                    <th>Atualizado</th>
+                    <th class="align-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Lista de conteúdos -->
+        <section class="view" id="view-articles" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Todos os conteúdos</h2>
+                <p id="articles-summary">—</p>
+              </div>
+              <button class="btn btn-gold btn-sm" type="button" id="articles-new-btn">+ Novo conteúdo</button>
+            </div>
+
+            <div class="admin-filters">
+              <label class="search-box" for="admin-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+                <input type="search" id="admin-search" placeholder="Pesquisar por título, autor ou secção...">
+              </label>
+              <select id="admin-filter-type" aria-label="Filtrar por tipo">
+                <option value="">Todos os tipos</option>
+                <option value="noticia">Notícias</option>
+                <option value="reportagem">Reportagens</option>
+              </select>
+              <select id="admin-filter-status" aria-label="Filtrar por estado">
+                <option value="">Todos os estados</option>
+                <option value="published">Publicados</option>
+                <option value="draft">Rascunhos</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Conteúdo</th>
+                    <th>Tipo</th>
+                    <th>Secção</th>
+                    <th>Estado</th>
+                    <th>Data</th>
+                    <th class="align-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="articles-body"></tbody>
+              </table>
+            </div>
+            <div class="empty-admin" id="articles-empty" hidden>
+              <h3>Nenhum conteúdo encontrado</h3>
+              <p>Não há conteúdos que correspondam aos filtros selecionados.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Editor -->
+        <section class="view" id="view-editor" hidden>
+          <form id="editor-form" class="editor-layout" novalidate>
+            <div class="editor-main">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2 id="editor-heading">Novo conteúdo</h2>
+                    <p id="editor-subheading">Preencha os dados e publique quando estiver pronto.</p>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <label class="field field-full">
+                    <span>Título *</span>
+                    <input id="f-title" name="title" type="text" maxlength="200" placeholder="Escreva um título claro e apelativo" required>
+                    <span class="field-hint"><span id="title-count">0</span>/200 caracteres</span>
+                  </label>
+                  <label class="field field-full">
+                    <span>Resumo / entrada</span>
+                    <textarea id="f-summary" name="summary" rows="3" maxlength="600" placeholder="Um parágrafo curto que resume o essencial..."></textarea>
+                  </label>
+                  <label class="field field-full">
+                    <span>Conteúdo *</span>
+                    <textarea id="f-content" name="content" rows="18" placeholder="Escreva aqui o corpo da notícia ou reportagem...&#10;&#10;Separe os parágrafos com uma linha em branco.&#10;Use ## no início de uma linha para criar um subtítulo."></textarea>
+                    <span class="field-hint">Separe os parágrafos com uma linha em branco. Use <code>## </code> para subtítulos e <code>&gt; </code> para citações.</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <aside class="editor-side">
+              <div class="panel">
+                <h3 class="panel-title">Publicação</h3>
+                <label class="field">
+                  <span>Tipo de conteúdo</span>
+                  <select id="f-type" name="type">
+                    <option value="noticia">Notícia</option>
+                    <option value="reportagem">Reportagem</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Secção</span>
+                  <input id="f-category" name="category" list="category-list" maxlength="50" placeholder="Ex.: Cidade, Desporto...">
+                  <datalist id="category-list">
+                    <option value="Cidade"></option>
+                    <option value="Desporto"></option>
+                    <option value="Cultura"></option>
+                    <option value="Economia"></option>
+                    <option value="Sociedade"></option>
+                    <option value="Política"></option>
+                  </datalist>
+                </label>
+                <label class="field">
+                  <span>Estado</span>
+                  <select id="f-status" name="status">
+                    <option value="draft">Rascunho</option>
+                    <option value="published">Publicado</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Data de publicação</span>
+                  <input id="f-published" name="publishedAt" type="datetime-local">
+                  <span class="field-hint">Se ficar vazio, é usada a data/hora atual ao publicar.</span>
+                </label>
+                <label class="checkbox">
+                  <input type="checkbox" id="f-featured" name="featured">
+                  <span>Destacar na página inicial</span>
+                </label>
+              </div>
+
+              <div class="panel">
+                <h3 class="panel-title">Imagem de capa</h3>
+                <div class="cover-preview" id="cover-preview"><span>Sem imagem selecionada</span></div>
+                <label class="field">
+                  <span>URL da imagem</span>
+                  <input id="f-image" name="image" type="text" placeholder="https://... ou /images/...">
+                </label>
+                <div class="upload-row">
+                  <input type="file" id="cover-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                  <button type="button" class="btn btn-outline btn-sm" id="upload-btn">Carregar imagem</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="remove-image-btn" hidden>Remover</button>
+                  <span class="upload-status" id="upload-status"></span>
+                </div>
+                <p class="field-hint">Formatos aceites: JPG, PNG, WEBP ou GIF (máx. 8 MB).</p>
+              </div>
+
+              <div class="panel">
+                <h3 class="panel-title">Vídeo (opcional)</h3>
+                <label class="field">
+                  <span>URL do vídeo</span>
+                  <input id="f-video" name="video" type="text" placeholder="https://www.youtube.com/watch?v=...">
+                </label>
+                <p class="field-hint">Aceita YouTube, Vimeo ou link direto para MP4, WebM ou OGG. O vídeo aparece na página do artigo e o conteúdo fica assinalado com “Vídeo”.</p>
+                <p class="video-status" id="video-status" hidden></p>
+              </div>
+
+              <div class="panel">
+                <h3 class="panel-title">Autoria</h3>
+                <label class="field">
+                  <span>Autor</span>
+                  <input id="f-author" name="author" type="text" maxlength="80" placeholder="Redação GaiaCity">
+                </label>
+              </div>
+
+              <p class="form-error" id="editor-error" hidden></p>
+
+              <div class="editor-actions">
+                <button type="submit" class="btn btn-gold btn-block" id="save-btn">Guardar conteúdo</button>
+                <a class="btn btn-outline btn-block" id="live-link" target="_blank" rel="noopener" hidden>Ver no site ↗</a>
+                <button type="button" class="btn btn-outline btn-block" id="cancel-edit-btn">Cancelar</button>
+                <button type="button" class="btn btn-ghost btn-block danger-link" id="delete-edit-btn" hidden>Eliminar conteúdo</button>
+              </div>
+            </aside>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal de confirmação -->
+  <div class="modal-backdrop" id="confirm-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">Eliminar conteúdo?</h3>
+      <p id="confirm-message">Esta ação não pode ser revertida.</p>
+      <div class="modal-actions">
+        <button class="btn btn-outline btn-sm" type="button" id="confirm-cancel">Cancelar</button>
+        <button class="btn btn-danger btn-sm" type="button" id="confirm-ok">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/shared.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

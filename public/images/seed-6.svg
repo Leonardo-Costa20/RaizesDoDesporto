@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0C2B3A"/>
+      <stop offset="0.6" stop-color="#155E57"/>
+      <stop offset="1" stop-color="#0B3B2E"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2F8F5B"/>
+      <stop offset="1" stop-color="#145233"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1220" cy="200" r="100" fill="#E8C84A" opacity="0.2"/>
+  <g fill="#082029" opacity="0.85">
+    <rect x="0" y="430" width="1600" height="470"/>
+  </g>
+  <g fill="#0E3A33">
+    <rect x="80" y="330" width="320" height="200" rx="8"/>
+    <polygon points="80,330 240,250 400,330"/>
+    <rect x="1160" y="350" width="340" height="180" rx="8"/>
+    <polygon points="1160,350 1330,275 1500,350"/>
+  </g>
+  <g fill="#F2C14E" opacity="0.75">
+    <rect x="130" y="380" width="48" height="48" rx="5"/>
+    <rect x="220" y="380" width="48" height="48" rx="5"/>
+    <rect x="310" y="380" width="48" height="48" rx="5"/>
+    <rect x="1210" y="400" width="48" height="48" rx="5"/>
+    <rect x="1300" y="400" width="48" height="48" rx="5"/>
+    <rect x="1390" y="400" width="48" height="48" rx="5"/>
+  </g>
+  <path d="M0 620 C350 560 650 640 980 590 C1250 550 1430 600 1600 575 L1600 900 L0 900 Z" fill="url(#grass)"/>
+  <g fill="none" stroke="#D7F0DD" stroke-width="4" opacity="0.35">
+    <path d="M120 700 C420 640 760 720 1080 660 C1280 625 1450 660 1540 650"/>
+    <path d="M80 780 C430 720 780 800 1120 740 C1330 705 1480 730 1580 720"/>
+    <ellipse cx="800" cy="750" rx="230" ry="70"/>
+  </g>
+  <g fill="#071A14">
+    <circle cx="520" cy="560" r="28"/>
+    <path d="M492 592h56l18 130h-84z"/>
+    <path d="M492 610l-70 45 14 24 66-35z"/>
+    <path d="M540 600l80 25-6 28-82-18z"/>
+    <path d="M502 720l-40 110h30l40-100z"/>
+    <path d="M532 720l36 110h-30l-42-100z"/>
+    <circle cx="930" cy="580" r="28"/>
+    <path d="M902 612h56l18 120h-84z"/>
+    <path d="M902 630l-74 30 10 26 72-24z"/>
+    <path d="M950 620l76 10-2 28-80-2z"/>
+    <path d="M912 730l-34 105h30l36-95z"/>
+    <path d="M942 730l36 105h-30l-42-95z"/>
+  </g>
+  <g transform="translate(770 660)">
+    <circle cx="40" cy="40" r="32" fill="#F4F1E8"/>
+    <path d="M40 18l11 8-4 13H33l-4-13z" fill="#0B1628"/>
+  </g>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A1747"/>
+      <stop offset="0.45" stop-color="#7B2D5E"/>
+      <stop offset="0.78" stop-color="#D9634A"/>
+      <stop offset="1" stop-color="#F2B35E"/>
+    </linearGradient>
+    <linearGradient id="beam1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE7A8" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFE7A8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#dusk)"/>
+  <circle cx="1240" cy="240" r="110" fill="#FFD98A" opacity="0.55"/>
+  <g fill="url(#beam1)">
+    <polygon points="330,0 430,0 620,620 250,620"/>
+    <polygon points="720,0 820,0 900,620 650,620" opacity="0.7"/>
+    <polygon points="1110,0 1210,0 1350,620 1010,620" opacity="0.75"/>
+  </g>
+  <path d="M0 620 C260 570 470 650 760 610 C1050 570 1300 640 1600 590 L1600 900 L0 900 Z" fill="#1A0F2A"/>
+  <g fill="#12091E">
+    <rect x="160" y="430" width="360" height="230" rx="8"/>
+    <polygon points="160,430 340,330 520,430"/>
+    <rect x="1080" y="460" width="360" height="200" rx="8"/>
+    <polygon points="1080,460 1260,370 1440,460"/>
+  </g>
+  <g fill="#FFD98A" opacity="0.75">
+    <rect x="210" y="490" width="46" height="46" rx="6"/>
+    <rect x="300" y="490" width="46" height="46" rx="6"/>
+    <rect x="390" y="490" width="46" height="46" rx="6"/>
+    <rect x="1130" y="510" width="46" height="46" rx="6"/>
+    <rect x="1220" y="510" width="46" height="46" rx="6"/>
+    <rect x="1310" y="510" width="46" height="46" rx="6"/>
+  </g>
+  <g fill="#0B0614">
+    <circle cx="580" cy="770" r="24"/>
+    <path d="M556 800h48l12 100h-72z"/>
+    <circle cx="720" cy="750" r="24"/>
+    <path d="M696 780h48l14 120h-76z"/>
+    <circle cx="870" cy="765" r="24"/>
+    <path d="M846 795h48l10 105h-68z"/>
+    <circle cx="1010" cy="780" r="24"/>
+    <path d="M986 810h48l12 90h-72z"/>
+  </g>
+  <g fill="#FFE7A8" opacity="0.5">
+    <circle cx="520" cy="180" r="4"/>
+    <circle cx="680" cy="110" r="3"/>
+    <circle cx="900" cy="160" r="4"/>
+    <circle cx="1050" cy="90" r="3"/>
+    <circle cx="300" cy="120" r="3"/>
+  </g>
+</svg>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#07111F"/>
+      <stop offset="0.6" stop-color="#0E2A3A"/>
+      <stop offset="1" stop-color="#13443A"/>
+    </linearGradient>
+    <radialGradient id="light" cx="0.5" cy="0.2" r="0.7">
+      <stop offset="0" stop-color="#F5D76E" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#F5D76E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pitch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1E6B4F"/>
+      <stop offset="1" stop-color="#0C3A2B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#night)"/>
+  <rect width="1600" height="900" fill="url(#light)"/>
+  <g stroke="#F5D76E" stroke-width="4" opacity="0.85">
+    <line x1="240" y1="120" x2="360" y2="420"/>
+    <line x1="520" y1="90" x2="540" y2="420"/>
+    <line x1="1080" y1="90" x2="1060" y2="420"/>
+    <line x1="1360" y1="120" x2="1240" y2="420"/>
+  </g>
+  <g fill="#F5D76E">
+    <rect x="220" y="70" width="130" height="46" rx="10" opacity="0.9"/>
+    <rect x="470" y="40" width="150" height="46" rx="10" opacity="0.9"/>
+    <rect x="1030" y="40" width="150" height="46" rx="10" opacity="0.9"/>
+    <rect x="1250" y="70" width="130" height="46" rx="10" opacity="0.9"/>
+  </g>
+  <g fill="#06121C">
+    <path d="M0 430 C220 390 360 440 560 405 C800 365 1040 430 1600 385 L1600 900 L0 900 Z" opacity="0.92"/>
+  </g>
+  <ellipse cx="800" cy="780" rx="780" ry="230" fill="url(#pitch)"/>
+  <ellipse cx="800" cy="780" rx="760" ry="220" fill="none" stroke="#E8C84A" stroke-width="3" opacity="0.4"/>
+  <ellipse cx="800" cy="780" rx="220" ry="64" fill="none" stroke="#E8C84A" stroke-width="3" opacity="0.55"/>
+  <line x1="800" y1="560" x2="800" y2="900" stroke="#E8C84A" stroke-width="3" opacity="0.4"/>
+  <g transform="translate(760 520)">
+    <circle cx="40" cy="40" r="38" fill="#F4F1E8"/>
+    <path d="M40 12l14 10-5 16H31l-5-16z" fill="#0B1628"/>
+    <path d="M8 30l13 2 7 16-10 10C11 52 6 42 8 30z" fill="#0B1628"/>
+    <path d="M72 30l-13 2-7 16 10 10c7-6 12-16 10-28z" fill="#0B1628"/>
+    <path d="M28 66l12-6h0l12 6-5 12H33z" fill="#0B1628"/>
+  </g>
+  <g fill="#E8C84A" opacity="0.18">
+    <circle cx="1300" cy="300" r="120"/>
+    <circle cx="300" cy="310" r="90"/>
+  </g>
+</svg>

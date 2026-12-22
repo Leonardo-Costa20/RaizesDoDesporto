@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GaiaCity — Notícias e Reportagens</title>
+  <meta name="description" content="GaiaCity Notícias: notícias, reportagens e histórias da cidade, todos os dias.">
+  <link rel="icon" href="/images/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="page-home" data-page="home">
+  <div id="site-header"></div>
+  <div id="ticker" class="ticker" hidden></div>
+
+  <main>
+    <section class="hero-section" id="inicio" aria-label="Destaques">
+      <div class="container">
+        <div class="hero-grid" id="hero-grid">
+          <div class="hero-main skeleton"></div>
+          <div class="hero-side">
+            <div class="hero-card skeleton"></div>
+            <div class="hero-card skeleton"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section latest-section" id="ultimas">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="kicker">Atualidade</span>
+            <h2 class="section-title">Últimas notícias</h2>
+            <p class="section-subtitle">Tudo o que acontece em GaiaCity: notícias, análises e reportagens em profundidade.</p>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Filtrar por tipo de conteúdo">
+            <button class="tab active" type="button" data-type="" role="tab" aria-selected="true">Tudo</button>
+            <button class="tab" type="button" data-type="noticia" role="tab" aria-selected="false">Notícias</button>
+            <button class="tab" type="button" data-type="reportagem" role="tab" aria-selected="false">Reportagens</button>
+          </div>
+        </div>
+
+        <div class="filters-row">
+          <div class="category-chips" id="category-chips" aria-label="Filtrar por secção"></div>
+          <label class="filter-search" for="filter-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input type="search" id="filter-search" placeholder="Pesquisar nesta página..." autocomplete="off">
+          </label>
+        </div>
+
+        <p class="result-count" id="result-count"></p>
+        <div class="articles-grid" id="articles-grid"></div>
+        <div class="empty-state" id="empty-state" hidden></div>
+      </div>
+    </section>
+
+    <section class="section reports-section" id="reportagens" hidden>
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="kicker">Em profundidade</span>
+            <h2 class="section-title">Grandes Reportagens</h2>
+            <p class="section-subtitle">Histórias que levam mais tempo a contar — e que ajudam a compreender a cidade.</p>
+          </div>
+        </div>
+        <div class="reports-grid" id="reports-grid"></div>
+      </div>
+    </section>
+
+    <section class="section about-section" id="sobre">
+      <div class="container">
+        <div class="about-grid">
+          <div class="about-copy">
+            <span class="kicker">Sobre nós</span>
+            <h2 class="section-title">Jornalismo de proximidade, feito na cidade.</h2>
+            <p>O GaiaCity nasceu para contar o que acontece à nossa porta: as decisões que mudam os bairros, as pessoas que criam projetos, o desporto que une a cidade e a cultura que a mantém viva.</p>
+            <p>Publicamos notícias diárias e reportagens em profundidade, com rigor e sem ruído. A leitura é livre para todos.</p>
+            <div class="about-stats">
+              <div class="about-stat">
+                <strong id="stat-articles">—</strong>
+                <span>Conteúdos publicados</span>
+              </div>
+              <div class="about-stat">
+                <strong id="stat-reports">—</strong>
+                <span>Reportagens</span>
+              </div>
+              <div class="about-stat">
+                <strong>24/7</strong>
+                <span>Atualidade</span>
+              </div>
+            </div>
+          </div>
+          <div class="newsletter-card">
+            <h3>As principais notícias da cidade, todas as manhãs.</h3>
+            <p>Subscreva a nossa newsletter editorial e receba uma seleção do que importa em GaiaCity.</p>
+            <form class="newsletter-form" id="newsletter-form">
+              <input type="email" name="email" placeholder="O seu email" aria-label="O seu email" required>
+              <button class="btn btn-gold" type="submit">Subscrever</button>
+            </form>
+            <p class="newsletter-note">Sem spam. Pode cancelar a subscrição a qualquer momento.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/shared.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

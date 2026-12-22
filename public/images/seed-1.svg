@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1628"/>
+      <stop offset="0.55" stop-color="#152A4A"/>
+      <stop offset="1" stop-color="#2B4C7E"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F5D76E" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#F5D76E"/>
+      <stop offset="1" stop-color="#F5D76E" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="train" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E8C84A"/>
+      <stop offset="1" stop-color="#F7E7A6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1180" cy="190" r="92" fill="#E8C84A" opacity="0.16"/>
+  <circle cx="1180" cy="190" r="54" fill="#E8C84A" opacity="0.5"/>
+  <g fill="#0A1220" opacity="0.92">
+    <rect x="0" y="520" width="1600" height="380"/>
+    <rect x="90" y="360" width="120" height="240"/>
+    <rect x="130" y="300" width="70" height="300"/>
+    <rect x="240" y="420" width="150" height="180"/>
+    <rect x="430" y="330" width="100" height="270"/>
+    <rect x="560" y="450" width="180" height="150"/>
+    <rect x="780" y="280" width="130" height="320"/>
+    <rect x="850" y="220" width="55" height="380"/>
+    <rect x="960" y="400" width="170" height="200"/>
+    <rect x="1170" y="350" width="110" height="250"/>
+    <rect x="1320" y="430" width="190" height="170"/>
+  </g>
+  <g fill="#E8C84A" opacity="0.55">
+    <rect x="140" y="330" width="14" height="14"/>
+    <rect x="170" y="330" width="14" height="14"/>
+    <rect x="140" y="360" width="14" height="14"/>
+    <rect x="455" y="360" width="12" height="12"/>
+    <rect x="480" y="390" width="12" height="12"/>
+    <rect x="815" y="320" width="14" height="14"/>
+    <rect x="860" y="270" width="14" height="14"/>
+    <rect x="815" y="360" width="14" height="14"/>
+    <rect x="1200" y="390" width="14" height="14"/>
+    <rect x="1230" y="420" width="14" height="14"/>
+  </g>
+  <path d="M0 640 C260 560 420 690 680 620 C920 555 1150 650 1600 580" fill="none" stroke="url(#gold)" stroke-width="10" opacity="0.9"/>
+  <path d="M0 675 C280 605 440 720 700 650 C950 585 1180 680 1600 610" fill="none" stroke="#F5D76E" stroke-width="3" opacity="0.5"/>
+  <g transform="translate(640 545)">
+    <rect x="0" y="0" width="330" height="74" rx="24" fill="url(#train)"/>
+    <rect x="22" y="14" width="62" height="28" rx="8" fill="#0B1628" opacity="0.85"/>
+    <rect x="96" y="14" width="62" height="28" rx="8" fill="#0B1628" opacity="0.85"/>
+    <rect x="170" y="14" width="62" height="28" rx="8" fill="#0B1628" opacity="0.85"/>
+    <rect x="244" y="14" width="62" height="28" rx="8" fill="#0B1628" opacity="0.85"/>
+    <circle cx="66" cy="78" r="12" fill="#0A1220"/>
+    <circle cx="264" cy="78" r="12" fill="#0A1220"/>
+  </g>
+  <g opacity="0.35" fill="#F5D76E">
+    <circle cx="250" cy="170" r="3"/>
+    <circle cx="390" cy="110" r="2"/>
+    <circle cx="520" cy="200" r="2.5"/>
+    <circle cx="700" cy="130" r="2"/>
+    <circle cx="930" cy="120" r="3"/>
+    <circle cx="1040" cy="240" r="2"/>
+    <circle cx="1440" cy="150" r="3"/>
+  </g>
+</svg>
