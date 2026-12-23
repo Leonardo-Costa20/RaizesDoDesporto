@@ -42,7 +42,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--white);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 16px;
