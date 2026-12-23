@@ -2,6 +2,8 @@ node_modules/
 .env
 data/articles.json
 data/users.json
+data/allowed-emails.json
+data/sections.json
 public/uploads/*
 !public/uploads/.gitkeep
 .DS_Store

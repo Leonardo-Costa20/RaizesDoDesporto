@@ -126,15 +126,16 @@
             <a href="/">Início</a>
             <span class="sep">/</span>
             <a href="/?tipo=${typePath}#ultimas">${typeLabel}</a>
+${article.category ? `
             <span class="sep">/</span>
-            <span>${escape(article.category || 'Geral')}</span>
+            <span>${escape(article.category)}</span>` : ''}
           </nav>
 
           <header class="article-header">
             <div class="article-badges">
               ${window.Gaia.badge(article.type)}
               ${article.featured ? '<span class="badge" style="background: rgba(11,22,40,.08); color: var(--ink);">Destaque</span>' : ''}
-              <span class="article-category">${escape(article.category || 'Geral')}</span>
+              ${article.category ? `<span class="article-category">${escape(article.category)}</span>` : ''}
             </div>
             <h1 class="article-title">${escape(article.title)}</h1>
             ${article.summary ? `<p class="article-summary">${escape(article.summary)}</p>` : ''}

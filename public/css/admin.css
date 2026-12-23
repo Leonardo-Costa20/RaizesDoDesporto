@@ -1039,6 +1039,52 @@ h1, h2, h3, h4, p {
   margin-bottom: 16px;
 }
 
+.sections-panel {
+  max-width: 720px;
+}
+
+.section-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.section-form .field {
+  flex: 1;
+  min-width: 220px;
+  margin-bottom: 0;
+}
+
+.section-form .btn {
+  padding: 11px 18px;
+}
+
+.sections-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.section-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfaf7;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.section-item .btn {
+  flex-shrink: 0;
+}
+
 .table-wrap {
   overflow-x: auto;
   margin: 0 -4px;

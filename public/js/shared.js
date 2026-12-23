@@ -211,7 +211,7 @@
     const title = Gaia.escapeHtml(article.title);
     const summary = Gaia.escapeHtml(article.summary || '');
     const author = Gaia.escapeHtml(article.author || 'Redação Raízes do Desporto');
-    const category = Gaia.escapeHtml(article.category || 'Geral');
+    const category = article.category ? Gaia.escapeHtml(article.category) : '';
     const dateIso = article.publishedAt || article.createdAt;
     const dateLabel = Gaia.formatDate(dateIso, 'short');
 
@@ -224,7 +224,7 @@
         </a>
         <div class="card-body">
           <div class="card-meta">
-            <span class="card-category">${category}</span>
+            ${category ? `<span class="card-category">${category}</span>` : ''}
             <span class="sep"></span>
             <time datetime="${Gaia.escapeHtml(dateIso || '')}">${dateLabel}</time>
             <span class="sep"></span>
@@ -364,15 +364,9 @@
             </a>
             <p>Notícias, reportagens e histórias do desporto. Toda a atualidade desportiva, todos os dias.</p>
           </div>
-          <div class="footer-col">
+          <div class="footer-col" id="footer-sections-col" hidden>
             <h4>Secções</h4>
-            <ul>
-              <li><a href="/?category=Cidade#ultimas">Cidade</a></li>
-              <li><a href="/?category=Desporto#ultimas">Desporto</a></li>
-              <li><a href="/?category=Cultura#ultimas">Cultura</a></li>
-              <li><a href="/?category=Economia#ultimas">Economia</a></li>
-              <li><a href="/?category=Sociedade#ultimas">Sociedade</a></li>
-            </ul>
+            <ul id="footer-sections"></ul>
           </div>
           <div class="footer-col">
             <h4>Portal</h4>
@@ -398,6 +392,18 @@
           <a class="footer-admin-link" href="/admin">Acesso reservado à redação</a>
         </div>
       </footer>`;
+
+    const sectionsCol = document.getElementById('footer-sections-col');
+    const sectionsList = document.getElementById('footer-sections');
+    if (sectionsCol && sectionsList) {
+      Gaia.api('/api/sections').then((sections) => {
+        const list = Array.isArray(sections) ? sections : [];
+        if (!list.length) return;
+        sectionsList.innerHTML = list.map((name) => `
+          <li><a href="/?category=${encodeURIComponent(name)}#ultimas">${Gaia.escapeHtml(name)}</a></li>`).join('');
+        sectionsCol.hidden = false;
+      }).catch(() => {});
+    }
   };
 
   Gaia.initLayout = function () {

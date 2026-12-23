@@ -112,6 +112,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
           <span>Novo conteúdo</span>
         </button>
+        <button class="side-link" type="button" data-view="sections">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span>Secções</span>
+        </button>
 
         <div class="side-divider"></div>
         <div class="side-label">Filtrar por tipo</div>
@@ -162,7 +166,7 @@
           <div class="welcome-banner">
             <div>
               <span class="welcome-kicker">Painel Editorial</span>
-              <h2>Bem-vindo de volta.</h2>
+              <h2 id="welcome-title">BEM-VINDO</h2>
               <p>Gira as notícias e reportagens do portal Raízes do Desporto. Publique conteúdos novos ou atualize os existentes.</p>
             </div>
             <div class="welcome-actions">
@@ -244,6 +248,31 @@
             <div class="empty-admin" id="articles-empty" hidden>
               <h3>Nenhum conteúdo encontrado</h3>
               <p>Não há conteúdos que correspondam aos filtros selecionados.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Secções -->
+        <section class="view" id="view-sections" hidden>
+          <div class="panel sections-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Secções</h2>
+                <p>Adicione ou remova as secções disponíveis no site e no editor.</p>
+              </div>
+            </div>
+            <form id="section-form" class="section-form" novalidate>
+              <label class="field" for="section-name">
+                <span>Nova secção</span>
+                <input type="text" id="section-name" name="name" maxlength="50" placeholder="Ex.: Futebol, Atletismo..." required>
+              </label>
+              <button class="btn btn-gold" type="submit" id="section-add-btn">Adicionar secção</button>
+            </form>
+            <p class="form-error" id="section-error" hidden></p>
+            <div class="sections-list" id="sections-list"></div>
+            <div class="empty-admin" id="sections-empty" hidden>
+              <h3>Ainda não há secções</h3>
+              <p>Adicione a primeira secção acima para começar.</p>
             </div>
           </div>
         </section>
@@ -354,15 +383,8 @@
                 </label>
                 <label class="field">
                   <span>Secção</span>
-                  <input id="f-category" name="category" list="category-list" maxlength="50" placeholder="Ex.: Cidade, Desporto...">
-                  <datalist id="category-list">
-                    <option value="Cidade"></option>
-                    <option value="Desporto"></option>
-                    <option value="Cultura"></option>
-                    <option value="Economia"></option>
-                    <option value="Sociedade"></option>
-                    <option value="Política"></option>
-                  </datalist>
+                  <input id="f-category" name="category" list="category-list" maxlength="50" placeholder="Escolha ou escreva uma secção">
+                  <datalist id="category-list"></datalist>
                 </label>
                 <label class="field">
                   <span>Estado</span>
@@ -395,7 +417,7 @@
                   <button type="button" class="btn btn-ghost btn-sm" id="remove-image-btn" hidden>Remover</button>
                   <span class="upload-status" id="upload-status"></span>
                 </div>
-                <p class="field-hint">Formatos aceites: JPG, PNG, WEBP ou GIF (máx. 8 MB).</p>
+                <p class="field-hint">Formatos aceites: JPG, PNG, WEBP ou GIF (máx. 4 MB).</p>
               </div>
 
               <div class="panel">

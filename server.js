@@ -5,22 +5,21 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { seedArticles } = require('./seed');
+const { createClient } = require('@supabase/supabase-js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const DATA_DIR = path.join(ROOT, 'data');
-const ARTICLES_FILE = path.join(DATA_DIR, 'articles.json');
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
-const UPLOAD_DIR = path.join(PUBLIC_DIR, 'uploads');
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const UPLOAD_BUCKET = process.env.SUPABASE_UPLOAD_BUCKET || 'uploads';
 
 const SESSION_COOKIE = 'gaia_admin';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const MAX_JSON_BYTES = 1_500_000;
-const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const VALID_TYPES = new Set(['noticia', 'reportagem']);
 const VALID_STATUS = new Set(['published', 'draft']);
 
@@ -60,68 +59,100 @@ const UPLOAD_TYPES = {
   'image/gif': '.gif'
 };
 
-let articles = [];
-let users = [];
-let writeQueue = Promise.resolve();
-let usersWriteQueue = Promise.resolve();
-const sessions = new Map();
 const loginAttempts = new Map();
+let supabaseClient = null;
 
-/* ------------------------------------------------------------------ */
-/* Data persistence                                                    */
-/* ------------------------------------------------------------------ */
-
-async function initData() {
-  await fsp.mkdir(DATA_DIR, { recursive: true });
-  await fsp.mkdir(UPLOAD_DIR, { recursive: true });
-
-  try {
-    const raw = await fsp.readFile(ARTICLES_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) throw new Error('Formato inválido');
-    articles = parsed;
-  } catch {
-    articles = seedArticles();
-    await persist();
+function getSupabase() {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    throw Object.assign(
+      new Error('Faltam as variáveis de ambiente SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.'),
+      { status: 500 }
+    );
   }
-
-  try {
-    const raw = await fsp.readFile(USERS_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) throw new Error('Formato inválido');
-    users = parsed;
-  } catch {
-    users = [];
-    await persistUsers();
+  if (!supabaseClient) {
+    supabaseClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
   }
+  return supabaseClient;
 }
 
-function persist() {
-  const snapshot = JSON.stringify(articles, null, 2);
-  writeQueue = writeQueue
-    .then(async () => {
-      const tmp = `${ARTICLES_FILE}.tmp`;
-      await fsp.writeFile(tmp, snapshot, 'utf8');
-      await fsp.rename(tmp, ARTICLES_FILE);
-    })
-    .catch((error) => {
-      console.error('Erro ao guardar dados:', error);
-    });
-  return writeQueue;
+function dbError(error) {
+  console.error('Erro Supabase:', error);
+  return Object.assign(new Error('Erro ao aceder à base de dados.'), { status: 500 });
 }
 
-function persistUsers() {
-  const snapshot = JSON.stringify(users, null, 2);
-  usersWriteQueue = usersWriteQueue
-    .then(async () => {
-      const tmp = `${USERS_FILE}.tmp`;
-      await fsp.writeFile(tmp, snapshot, 'utf8');
-      await fsp.rename(tmp, USERS_FILE);
-    })
-    .catch((error) => {
-      console.error('Erro ao guardar contas:', error);
-    });
-  return usersWriteQueue;
+function rowToArticle(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    title: row.title,
+    summary: row.summary || '',
+    content: row.content || '',
+    type: row.type,
+    category: row.category || '',
+    author: row.author || 'Redação Raízes do Desporto',
+    image: row.image || '',
+    video: row.video || '',
+    featured: Boolean(row.featured),
+    status: row.status,
+    publishedAt: row.published_at || null,
+    views: row.views || 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+function articleToRow(data) {
+  return {
+    title: data.title,
+    summary: data.summary || '',
+    content: data.content,
+    type: data.type,
+    category: data.category || '',
+    author: data.author || 'Redação Raízes do Desporto',
+    image: data.image || '',
+    video: data.video || '',
+    featured: Boolean(data.featured),
+    status: data.status,
+    published_at: data.publishedAt || null
+  };
+}
+
+function rowToUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    passwordHash: row.password_hash,
+    passwordSalt: row.password_salt,
+    createdAt: row.created_at
+  };
+}
+
+async function getSections() {
+  const { data, error } = await getSupabase()
+    .from('sections')
+    .select('name')
+    .order('created_at', { ascending: true });
+  if (error) throw dbError(error);
+  return (data || []).map((row) => row.name);
+}
+
+async function isEmailAllowed(email) {
+  const envList = String(process.env.ALLOWED_EMAILS || '')
+    .split(',')
+    .map((item) => normalizeEmail(item))
+    .filter(Boolean);
+  if (envList.includes(email)) return true;
+  const { data, error } = await getSupabase()
+    .from('allowed_emails')
+    .select('email')
+    .eq('email', email)
+    .maybeSingle();
+  if (error) throw dbError(error);
+  return Boolean(data);
 }
 
 /* ------------------------------------------------------------------ */
@@ -242,44 +273,72 @@ function publicUser(user) {
   return { id: user.id, name: user.name, email: user.email };
 }
 
-function createSession(userId) {
+async function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, { userId, expiresAt: Date.now() + SESSION_TTL_MS });
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+  const { error } = await getSupabase()
+    .from('sessions')
+    .insert({ token, user_id: userId, expires_at: expiresAt });
+  if (error) throw dbError(error);
   return token;
 }
 
-function getSessionUser(req) {
+async function getSessionUser(req) {
   const token = parseCookies(req)[SESSION_COOKIE];
   if (!token) return null;
-  const session = sessions.get(token);
+  const supabase = getSupabase();
+  const { data: session, error } = await supabase
+    .from('sessions')
+    .select('token, user_id, expires_at')
+    .eq('token', token)
+    .maybeSingle();
+  if (error) throw dbError(error);
   if (!session) return null;
-  if (session.expiresAt < Date.now()) {
-    sessions.delete(token);
+  if (new Date(session.expires_at).getTime() < Date.now()) {
+    await supabase.from('sessions').delete().eq('token', token);
     return null;
   }
-  const user = users.find((item) => item.id === session.userId);
-  if (!user) {
-    sessions.delete(token);
+  const { data: userRow, error: userError } = await supabase
+    .from('users')
+    .select('*')
+    .eq('id', session.user_id)
+    .maybeSingle();
+  if (userError) throw dbError(userError);
+  if (!userRow) {
+    await supabase.from('sessions').delete().eq('token', token);
     return null;
   }
-  return user;
+  return rowToUser(userRow);
 }
 
-function isAuthenticated(req) {
-  return Boolean(getSessionUser(req));
+async function isAuthenticated(req) {
+  return Boolean(await getSessionUser(req));
 }
 
-function requireAuth(req, res) {
-  if (isAuthenticated(req)) return true;
+async function requireAuth(req, res) {
+  if (await isAuthenticated(req)) return true;
   sendError(res, 401, 'Sessão inválida ou expirada. Inicie sessão novamente.');
   return false;
 }
 
-function sessionCookie(token, maxAgeSeconds) {
-  return `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSeconds}`;
+function isSecureRequest(req) {
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') return true;
+  return String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+}
+
+function sessionCookie(token, maxAgeSeconds, secure) {
+  const secureFlag = secure ? '; Secure' : '';
+  return `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSeconds}${secureFlag}`;
 }
 
 function getClientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (forwarded) {
+    const first = String(forwarded).split(',')[0].trim();
+    if (first) return first;
+  }
+  const realIp = req.headers['x-real-ip'];
+  if (realIp) return String(realIp).trim();
   return req.socket.remoteAddress || 'desconhecido';
 }
 
@@ -305,9 +364,6 @@ function registerFailedLogin(ip) {
 
 setInterval(() => {
   const now = Date.now();
-  for (const [token, session] of sessions) {
-    if (session.expiresAt < now) sessions.delete(token);
-  }
   for (const [ip, entry] of loginAttempts) {
     if (entry.resetAt < now) loginAttempts.delete(ip);
   }
@@ -460,7 +516,7 @@ function normalizeArticle(payload, existing) {
 
   const type = VALID_TYPES.has(payload.type) ? payload.type : base.type || 'noticia';
   const status = VALID_STATUS.has(payload.status) ? payload.status : base.status || 'draft';
-  const category = cleanString(payload.category, 50) || base.category || 'Geral';
+  const category = cleanString(payload.category, 50) || base.category || '';
   const author = cleanString(payload.author, 80) || base.author || 'Redação Raízes do Desporto';
 
   let image = payload.image !== undefined ? cleanString(payload.image, 2000) : base.image || '';
@@ -524,6 +580,7 @@ function sortByUpdated(list) {
 async function handleApi(req, res, url) {
   const { pathname } = url;
   const method = req.method || 'GET';
+  const supabase = getSupabase();
 
   /* --- Auth --- */
   if (pathname === '/api/auth/register' && method === 'POST') {
@@ -545,25 +602,55 @@ async function handleApi(req, res, url) {
     if (password.length < 6) {
       return sendError(res, 400, 'A palavra-passe deve ter pelo menos 6 caracteres.');
     }
-    if (users.some((user) => user.email === email)) {
+    if (!(await isEmailAllowed(email))) {
+      return sendError(res, 403, 'Este email não está autorizado a criar conta.');
+    }
+
+    const { data: existingEmail, error: existingEmailError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', email)
+      .maybeSingle();
+    if (existingEmailError) throw dbError(existingEmailError);
+    if (existingEmail) {
       return sendError(res, 409, 'Já existe uma conta com este email.');
     }
-    if (users.some((user) => user.name.toLowerCase() === name.toLowerCase())) {
+
+    const { data: existingName, error: existingNameError } = await supabase
+      .from('users')
+      .select('id')
+      .ilike('name', name)
+      .maybeSingle();
+    if (existingNameError) throw dbError(existingNameError);
+    if (existingName) {
       return sendError(res, 409, 'Já existe uma conta com este nome.');
     }
 
+    const hashed = hashPassword(password);
     const user = {
       id: crypto.randomUUID(),
       name,
       email,
-      ...hashPassword(password),
       createdAt: new Date().toISOString()
     };
-    users.push(user);
-    await persistUsers();
+    const { error: insertError } = await supabase.from('users').insert({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      password_hash: hashed.passwordHash,
+      password_salt: hashed.passwordSalt,
+      created_at: user.createdAt
+    });
+    if (insertError) {
+      if (insertError.code === '23505') {
+        return sendError(res, 409, 'Já existe uma conta com este email ou nome.');
+      }
+      throw dbError(insertError);
+    }
+
     loginAttempts.delete(ip);
-    const token = createSession(user.id);
-    res.setHeader('Set-Cookie', sessionCookie(token, SESSION_TTL_MS / 1000));
+    const token = await createSession(user.id);
+    res.setHeader('Set-Cookie', sessionCookie(token, SESSION_TTL_MS / 1000, isSecureRequest(req)));
     return sendJson(res, 201, { authenticated: true, user: publicUser(user) });
   }
 
@@ -575,28 +662,39 @@ async function handleApi(req, res, url) {
     const body = await readJson(req);
     const identifier = normalizeName(body.identifier || body.name || body.email).slice(0, 120);
     const password = typeof body.password === 'string' ? body.password : '';
-    const user = identifier
-      ? users.find((item) => item.email === normalizeEmail(identifier) || item.name.toLowerCase() === identifier.toLowerCase())
-      : null;
+
+    let userRow = null;
+    if (identifier) {
+      const query = supabase.from('users').select('*');
+      const { data, error } = identifier.includes('@')
+        ? await query.eq('email', normalizeEmail(identifier)).maybeSingle()
+        : await query.ilike('name', identifier).maybeSingle();
+      if (error) throw dbError(error);
+      userRow = data;
+    }
+    const user = rowToUser(userRow);
     if (!identifier || !password || !user || !verifyPassword(password, user)) {
       registerFailedLogin(ip);
       return sendError(res, 401, 'Nome/email ou palavra-passe incorretos.');
     }
     loginAttempts.delete(ip);
-    const token = createSession(user.id);
-    res.setHeader('Set-Cookie', sessionCookie(token, SESSION_TTL_MS / 1000));
+    const token = await createSession(user.id);
+    res.setHeader('Set-Cookie', sessionCookie(token, SESSION_TTL_MS / 1000, isSecureRequest(req)));
     return sendJson(res, 200, { authenticated: true, user: publicUser(user) });
   }
 
   if (pathname === '/api/auth/logout' && method === 'POST') {
     const token = parseCookies(req)[SESSION_COOKIE];
-    if (token) sessions.delete(token);
-    res.setHeader('Set-Cookie', sessionCookie('', 0));
+    if (token) {
+      const { error } = await supabase.from('sessions').delete().eq('token', token);
+      if (error) throw dbError(error);
+    }
+    res.setHeader('Set-Cookie', sessionCookie('', 0, isSecureRequest(req)));
     return sendJson(res, 200, { ok: true });
   }
 
   if (pathname === '/api/auth/me' && method === 'GET') {
-    const user = getSessionUser(req);
+    const user = await getSessionUser(req);
     return sendJson(res, 200, user
       ? { authenticated: true, user: publicUser(user) }
       : { authenticated: false, user: null });
@@ -610,7 +708,13 @@ async function handleApi(req, res, url) {
     const featured = url.searchParams.get('featured');
     const limit = Number(url.searchParams.get('limit')) || 0;
 
-    let list = articles.filter((article) => article.status === 'published');
+    const { data: rows, error } = await supabase
+      .from('articles')
+      .select('*')
+      .eq('status', 'published');
+    if (error) throw dbError(error);
+
+    let list = (rows || []).map(rowToArticle);
     if (type && VALID_TYPES.has(type)) list = list.filter((article) => article.type === type);
     if (category) list = list.filter((article) => article.category.toLowerCase() === category.toLowerCase());
     if (featured === 'true') list = list.filter((article) => article.featured);
@@ -629,26 +733,76 @@ async function handleApi(req, res, url) {
 
   const publicArticleMatch = pathname.match(/^\/api\/articles\/([a-zA-Z0-9_-]+)$/);
   if (publicArticleMatch && method === 'GET') {
-    const article = articles.find((item) => item.id === publicArticleMatch[1]);
+    const { data: row, error } = await supabase
+      .from('articles')
+      .select('*')
+      .eq('id', publicArticleMatch[1])
+      .maybeSingle();
+    if (error) throw dbError(error);
+    const article = rowToArticle(row);
     if (!article) return sendError(res, 404, 'Conteúdo não encontrado.');
-    if (article.status !== 'published' && !isAuthenticated(req)) {
+    const authenticated = await isAuthenticated(req);
+    if (article.status !== 'published' && !authenticated) {
       return sendError(res, 404, 'Conteúdo não encontrado.');
     }
-    if (article.status === 'published' && !isAuthenticated(req)) {
-      article.views = (article.views || 0) + 1;
-      persist();
+    if (article.status === 'published' && !authenticated) {
+      article.views += 1;
+      const { error: viewError } = await supabase
+        .from('articles')
+        .update({ views: article.views })
+        .eq('id', article.id);
+      if (viewError) throw dbError(viewError);
     }
     return sendJson(res, 200, article);
   }
 
+  /* --- Sections --- */
+  if (pathname === '/api/sections' && method === 'GET') {
+    return sendJson(res, 200, await getSections());
+  }
+
+  if (pathname === '/api/admin/sections' && method === 'GET') {
+    if (!(await requireAuth(req, res))) return;
+    return sendJson(res, 200, await getSections());
+  }
+
+  if (pathname === '/api/admin/sections' && method === 'POST') {
+    if (!(await requireAuth(req, res))) return;
+    const body = await readJson(req);
+    const name = cleanString(body.name, 50).replace(/\s+/g, ' ');
+    if (name.length < 2) return sendError(res, 400, 'Introduza um nome de secção com pelo menos 2 caracteres.');
+    const { error } = await supabase.from('sections').insert({ name });
+    if (error) {
+      if (error.code === '23505') return sendError(res, 409, 'Essa secção já existe.');
+      throw dbError(error);
+    }
+    return sendJson(res, 201, { sections: await getSections() });
+  }
+
+  if (pathname === '/api/admin/sections' && method === 'DELETE') {
+    if (!(await requireAuth(req, res))) return;
+    const body = await readJson(req);
+    const name = cleanString(body.name, 50).replace(/\s+/g, ' ');
+    const { data: deleted, error } = await supabase
+      .from('sections')
+      .delete()
+      .ilike('name', name)
+      .select('name');
+    if (error) throw dbError(error);
+    if (!deleted || !deleted.length) return sendError(res, 404, 'Secção não encontrada.');
+    return sendJson(res, 200, { sections: await getSections() });
+  }
+
   /* --- Admin articles --- */
   if (pathname === '/api/admin/articles' && method === 'GET') {
-    if (!requireAuth(req, res)) return;
-    return sendJson(res, 200, sortByUpdated(articles));
+    if (!(await requireAuth(req, res))) return;
+    const { data: rows, error } = await supabase.from('articles').select('*');
+    if (error) throw dbError(error);
+    return sendJson(res, 200, sortByUpdated((rows || []).map(rowToArticle)));
   }
 
   if (pathname === '/api/admin/articles' && method === 'POST') {
-    if (!requireAuth(req, res)) return;
+    if (!(await requireAuth(req, res))) return;
     const payload = await readJson(req);
     const { errors, data } = normalizeArticle(payload, null);
     if (errors.length) return sendError(res, 400, errors[0]);
@@ -661,20 +815,36 @@ async function handleApi(req, res, url) {
       createdAt: now,
       updatedAt: now
     };
-    articles.unshift(article);
-    await persist();
-    return sendJson(res, 201, article);
+    const { data: inserted, error } = await supabase
+      .from('articles')
+      .insert({
+        id: article.id,
+        ...articleToRow(article),
+        views: 0,
+        created_at: now,
+        updated_at: now
+      })
+      .select('*')
+      .single();
+    if (error) throw dbError(error);
+    return sendJson(res, 201, rowToArticle(inserted));
   }
 
   const adminArticleMatch = pathname.match(/^\/api\/admin\/articles\/([a-zA-Z0-9_-]+)$/);
   if (adminArticleMatch) {
-    if (!requireAuth(req, res)) return;
-    const index = articles.findIndex((item) => item.id === adminArticleMatch[1]);
-    if (index === -1) return sendError(res, 404, 'Conteúdo não encontrado.');
+    if (!(await requireAuth(req, res))) return;
+    const id = adminArticleMatch[1];
+    const { data: existingRow, error: existingError } = await supabase
+      .from('articles')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (existingError) throw dbError(existingError);
+    const existing = rowToArticle(existingRow);
+    if (!existing) return sendError(res, 404, 'Conteúdo não encontrado.');
 
     if (method === 'PUT') {
       const payload = await readJson(req);
-      const existing = articles[index];
       const { errors, data } = normalizeArticle(payload, existing);
       if (errors.length) return sendError(res, 400, errors[0]);
 
@@ -683,14 +853,18 @@ async function handleApi(req, res, url) {
         ...data,
         updatedAt: new Date().toISOString()
       };
-      articles[index] = updated;
-      await persist();
-      return sendJson(res, 200, updated);
+      const { data: updatedRow, error } = await supabase
+        .from('articles')
+        .update({ ...articleToRow(updated), updated_at: updated.updatedAt })
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error) throw dbError(error);
+      return sendJson(res, 200, rowToArticle(updatedRow));
     }
 
     if (method === 'PATCH') {
       const payload = await readJson(req);
-      const existing = articles[index];
       const updated = { ...existing };
 
       if (payload.status !== undefined) {
@@ -703,21 +877,31 @@ async function handleApi(req, res, url) {
       if (payload.featured !== undefined) updated.featured = Boolean(payload.featured);
       updated.updatedAt = new Date().toISOString();
 
-      articles[index] = updated;
-      await persist();
-      return sendJson(res, 200, updated);
+      const { data: updatedRow, error } = await supabase
+        .from('articles')
+        .update({
+          status: updated.status,
+          featured: updated.featured,
+          published_at: updated.publishedAt || null,
+          updated_at: updated.updatedAt
+        })
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error) throw dbError(error);
+      return sendJson(res, 200, rowToArticle(updatedRow));
     }
 
     if (method === 'DELETE') {
-      articles.splice(index, 1);
-      await persist();
+      const { error } = await supabase.from('articles').delete().eq('id', id);
+      if (error) throw dbError(error);
       return sendJson(res, 200, { ok: true });
     }
   }
 
   /* --- Upload --- */
   if (pathname === '/api/admin/upload' && method === 'POST') {
-    if (!requireAuth(req, res)) return;
+    if (!(await requireAuth(req, res))) return;
     const contentType = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     const extension = UPLOAD_TYPES[contentType];
     if (!extension) {
@@ -729,8 +913,15 @@ async function handleApi(req, res, url) {
       return sendError(res, 400, 'O ficheiro não parece ser uma imagem válida.');
     }
     const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${extension}`;
-    await fsp.writeFile(path.join(UPLOAD_DIR, filename), buffer);
-    return sendJson(res, 201, { url: `/uploads/${filename}` });
+    const { error } = await supabase.storage
+      .from(UPLOAD_BUCKET)
+      .upload(filename, buffer, { contentType, cacheControl: '3600', upsert: false });
+    if (error) {
+      console.error('Erro no upload para o Supabase Storage:', error);
+      return sendError(res, 500, 'Falha ao carregar a imagem para o armazenamento.');
+    }
+    const { data: publicUrlData } = supabase.storage.from(UPLOAD_BUCKET).getPublicUrl(filename);
+    return sendJson(res, 201, { url: publicUrlData.publicUrl });
   }
 
   return sendError(res, 404, 'Rota não encontrada.');
@@ -824,7 +1015,7 @@ async function handleStatic(req, res, url) {
 /* Server                                                              */
 /* ------------------------------------------------------------------ */
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     if (url.pathname.startsWith('/api/')) {
@@ -836,22 +1027,20 @@ const server = http.createServer(async (req, res) => {
     const status = error.status || 500;
     if (status >= 500) console.error(error);
     if (!res.headersSent) {
-      sendError(res, status, status === 500 ? 'Erro interno do servidor.' : error.message);
+      sendError(res, status, status === 500 ? (error.message || 'Erro interno do servidor.') : error.message);
     } else {
       res.end();
     }
   }
-});
+}
 
-initData()
-  .then(() => {
-    server.listen(PORT, HOST, () => {
-      console.log(`\n  Raízes do Desporto`);
-      console.log(`  Site público:  http://localhost:${PORT}`);
-      console.log(`  Administração: http://localhost:${PORT}/admin\n`);
-    });
-  })
-  .catch((error) => {
-    console.error('Falha ao iniciar:', error);
-    process.exit(1);
+if (require.main === module) {
+  const server = http.createServer(handleRequest);
+  server.listen(PORT, HOST, () => {
+    console.log(`\n  Raízes do Desporto`);
+    console.log(`  Site público:  http://localhost:${PORT}`);
+    console.log(`  Administração: http://localhost:${PORT}/admin\n`);
   });
+}
+
+module.exports = handleRequest;

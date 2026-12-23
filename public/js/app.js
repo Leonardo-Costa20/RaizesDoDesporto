@@ -65,7 +65,7 @@
         <div class="hero-main-content">
           <div class="hero-badges">
             ${heroBadge(main.type)}
-            <span class="badge badge-ghost">${window.Gaia.escapeHtml(main.category || 'Geral')}</span>
+            ${main.category ? `<span class="badge badge-ghost">${window.Gaia.escapeHtml(main.category)}</span>` : ''}
           </div>
           <h1><a href="${mainUrl}">${window.Gaia.escapeHtml(main.title)}</a></h1>
           ${main.summary ? `<p>${window.Gaia.escapeHtml(main.summary)}</p>` : ''}

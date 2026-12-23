@@ -7,6 +7,7 @@
 
   const state = {
     articles: [],
+    sections: [],
     view: 'dashboard',
     editingId: null,
     filters: { q: '', type: '', status: '' },
@@ -376,12 +377,18 @@
 
   function renderCurrentUser(user) {
     const mount = $('sidebar-user');
-    if (!mount) return;
+    const welcome = $('welcome-title');
     if (!user) {
-      mount.hidden = true;
-      mount.innerHTML = '';
+      if (mount) {
+        mount.hidden = true;
+        mount.innerHTML = '';
+      }
+      if (welcome) welcome.textContent = 'BEM-VINDO';
       return;
     }
+    const firstName = String(user.name || '').trim().split(/\s+/)[0] || '';
+    if (welcome) welcome.textContent = firstName ? `BEM-VINDO, ${firstName}` : 'BEM-VINDO';
+    if (!mount) return;
     mount.hidden = false;
     mount.innerHTML = `<strong>${escape(user.name || '')}</strong><small>${escape(user.email || '')}</small>`;
   }
@@ -402,7 +409,7 @@
     renderCurrentUser(user);
     $('login-view').hidden = true;
     $('app-view').hidden = false;
-    await loadArticles();
+    await Promise.all([loadArticles(), loadSections()]);
     showView('dashboard');
   }
 
@@ -507,6 +514,7 @@
       /* Ignora erros de rede ao terminar sessão. */
     }
     state.articles = [];
+    state.sections = [];
     state.editingId = null;
     closeModal();
     closeSidebar();
@@ -535,6 +543,92 @@
       const list = await Gaia.api('/api/admin/articles');
       state.articles = Array.isArray(list) ? list : [];
       renderAll();
+    } catch (error) {
+      handleError(error);
+    }
+  }
+
+  async function loadSections() {
+    try {
+      const list = await Gaia.api('/api/admin/sections');
+      state.sections = Array.isArray(list) ? list : [];
+      renderSections();
+    } catch (error) {
+      handleError(error);
+    }
+  }
+
+  function renderSections() {
+    const list = $('sections-list');
+    const empty = $('sections-empty');
+    const datalist = $('category-list');
+    if (datalist) {
+      datalist.innerHTML = state.sections
+        .map((name) => `<option value="${escape(name)}"></option>`)
+        .join('');
+    }
+    if (!list || !empty) return;
+
+    if (!state.sections.length) {
+      list.innerHTML = '';
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    list.innerHTML = state.sections.map((name) => `
+      <div class="section-item">
+        <span>${escape(name)}</span>
+        <button type="button" class="btn btn-outline btn-sm" data-remove-section="${escape(name)}">Remover</button>
+      </div>`).join('');
+  }
+
+  async function handleAddSection(event) {
+    event.preventDefault();
+    const input = $('section-name');
+    const errorEl = $('section-error');
+    const button = $('section-add-btn');
+    const name = input.value.trim();
+    errorEl.hidden = true;
+
+    if (name.length < 2) {
+      errorEl.textContent = 'Introduza um nome de secção com pelo menos 2 caracteres.';
+      errorEl.hidden = false;
+      input.focus();
+      return;
+    }
+
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'A adicionar...';
+    try {
+      const result = await Gaia.api('/api/admin/sections', {
+        method: 'POST',
+        body: JSON.stringify({ name })
+      });
+      state.sections = Array.isArray(result.sections) ? result.sections : state.sections;
+      input.value = '';
+      renderSections();
+      Gaia.toast('Secção adicionada.');
+      input.focus();
+    } catch (error) {
+      handleError(error);
+      errorEl.textContent = error.message;
+      errorEl.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
+  async function handleRemoveSection(name) {
+    try {
+      const result = await Gaia.api('/api/admin/sections', {
+        method: 'DELETE',
+        body: JSON.stringify({ name })
+      });
+      state.sections = Array.isArray(result.sections) ? result.sections : state.sections;
+      renderSections();
+      Gaia.toast('Secção removida.');
     } catch (error) {
       handleError(error);
     }
@@ -618,7 +712,7 @@
     const id = escape(article.id);
     const title = escape(article.title);
     const author = escape(article.author || 'Redação Raízes do Desporto');
-    const category = escape(article.category || 'Geral');
+    const category = escape(article.category || '—');
     const type = article.type === 'reportagem' ? 'reportagem' : 'noticia';
     const typeLabel = type === 'reportagem' ? 'Reportagem' : 'Notícia';
     const published = article.status === 'published';
@@ -944,8 +1038,8 @@
       Gaia.toast('Formato não suportado. Utilize JPG, PNG, WEBP ou GIF.');
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      Gaia.toast('A imagem excede o limite de 8 MB.');
+    if (file.size > 4 * 1024 * 1024) {
+      Gaia.toast('A imagem excede o limite de 4 MB.');
       return;
     }
 
@@ -1001,7 +1095,7 @@
       summary: $('f-summary').value.trim(),
       content,
       type: $('f-type').value,
-      category: $('f-category').value.trim() || 'Geral',
+      category: $('f-category').value.trim(),
       author: $('f-author').value.trim() || 'Redação Raízes do Desporto',
       status: $('f-status').value,
       featured: $('f-featured').checked,
@@ -1057,6 +1151,8 @@
         link.classList.add('active');
       } else if (state.view === 'editor' && link.dataset.view === 'new') {
         link.classList.add('active');
+      } else if (state.view === 'sections' && link.dataset.view === 'sections') {
+        link.classList.add('active');
       } else if (state.view === 'articles' && link.dataset.view === 'articles') {
         const linkType = link.dataset.filterType || '';
         if (linkType === (state.filters.type || '')) link.classList.add('active');
@@ -1078,6 +1174,11 @@
       renderArticlesTable();
       $('topbar-title').textContent = 'Conteúdos';
       $('topbar-eyebrow').textContent = 'Gestão editorial';
+    } else if (view === 'sections') {
+      $('view-sections').hidden = false;
+      renderSections();
+      $('topbar-title').textContent = 'Secções';
+      $('topbar-eyebrow').textContent = 'Organização';
     } else if (view === 'editor') {
       $('view-editor').hidden = false;
       $('topbar-title').textContent = state.editingId ? 'Editar conteúdo' : 'Novo conteúdo';
@@ -1184,6 +1285,12 @@
       if (state.editingId) askDelete(state.editingId);
     });
 
+    $('section-form').addEventListener('submit', handleAddSection);
+    $('sections-list').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-remove-section]');
+      if (button) handleRemoveSection(button.dataset.removeSection);
+    });
+
     $('f-title').addEventListener('input', (event) => {
       $('title-count').textContent = String(event.target.value.length);
     });
@@ -1228,7 +1335,7 @@
         renderCurrentUser(session.user);
         $('login-view').hidden = true;
         $('app-view').hidden = false;
-        await loadArticles();
+        await Promise.all([loadArticles(), loadSections()]);
         showView('dashboard');
       } else {
         showLogin();
