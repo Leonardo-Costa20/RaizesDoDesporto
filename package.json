@@ -1,8 +1,8 @@
 {
-  "name": "gaiacity-noticias",
+  "name": "raizes-do-desporto",
   "version": "1.0.0",
   "private": true,
-  "description": "Portal de notícias e reportagens GaiaCity com área de administração",
+  "description": "Portal de notícias e reportagens Raízes do Desporto com área de administração",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

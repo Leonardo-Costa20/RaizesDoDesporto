@@ -19,6 +19,101 @@
       .replace(/'/g, '&#039;');
   };
 
+  const ALLOWED_TAGS = new Set([
+    'p', 'div', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del',
+    'h2', 'h3', 'h4', 'blockquote', 'ul', 'ol', 'li', 'a', 'span', 'sub',
+    'sup', 'code', 'pre', 'hr'
+  ]);
+  const BLOCKED_TAGS = new Set([
+    'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template',
+    'noscript', 'head', 'title', 'meta', 'link', 'form', 'input', 'button',
+    'textarea', 'select', 'option', 'canvas', 'audio', 'video', 'source'
+  ]);
+  const FONT_SIZE_KEYWORDS = new Set([
+    'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large', 'xxx-large'
+  ]);
+
+  function sanitizeInlineStyle(value) {
+    const kept = [];
+    String(value || '').split(';').forEach((declaration) => {
+      const index = declaration.indexOf(':');
+      if (index === -1) return;
+      const property = declaration.slice(0, index).trim().toLowerCase();
+      const propertyValue = declaration.slice(index + 1).trim().toLowerCase();
+      if (property === 'text-align' && ['left', 'center', 'right', 'justify'].includes(propertyValue)) {
+        kept.push(`text-align: ${propertyValue}`);
+      } else if (property === 'font-size') {
+        const match = propertyValue.match(/^(\d{1,2}(?:\.\d+)?)px$/);
+        if (match && Number(match[1]) >= 10 && Number(match[1]) <= 72) {
+          kept.push(`font-size: ${match[1]}px`);
+        } else if (FONT_SIZE_KEYWORDS.has(propertyValue)) {
+          kept.push(`font-size: ${propertyValue}`);
+        }
+      }
+    });
+    return kept.join('; ');
+  }
+
+  function safeHref(value) {
+    const href = String(value || '').trim().replace(/[\u0000-\u001f\u007f]+/g, '');
+    if (!href) return '';
+    if (/^(https?:|mailto:)/i.test(href)) return href;
+    if (/^(\/(?!\/)|#|\?)/.test(href)) return href;
+    return '';
+  }
+
+  Gaia.sanitizeHtml = function (html) {
+    const template = document.createElement('template');
+    template.innerHTML = String(html || '');
+
+    const walk = (parent) => {
+      Array.from(parent.childNodes).forEach((node) => {
+        if (node.nodeType === 8) {
+          node.remove();
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName.toLowerCase();
+
+        if (BLOCKED_TAGS.has(tag)) {
+          node.remove();
+          return;
+        }
+
+        if (!ALLOWED_TAGS.has(tag)) {
+          walk(node);
+          const fragment = document.createDocumentFragment();
+          while (node.firstChild) fragment.appendChild(node.firstChild);
+          node.replaceWith(fragment);
+          return;
+        }
+
+        const href = tag === 'a' ? safeHref(node.getAttribute('href')) : '';
+        let style = sanitizeInlineStyle(node.getAttribute('style'));
+        const align = (node.getAttribute('align') || '').toLowerCase();
+        if (['left', 'center', 'right', 'justify'].includes(align) && !/text-align/i.test(style)) {
+          style = style ? `text-align: ${align}; ${style}` : `text-align: ${align}`;
+        }
+
+        Array.from(node.attributes).forEach((attribute) => node.removeAttribute(attribute.name));
+
+        if (tag === 'a' && href) {
+          node.setAttribute('href', href);
+          if (/^https?:/i.test(href)) {
+            node.setAttribute('target', '_blank');
+            node.setAttribute('rel', 'noopener noreferrer');
+          }
+        }
+        if (style) node.setAttribute('style', style);
+
+        walk(node);
+      });
+    };
+
+    walk(template.content);
+    return template.innerHTML;
+  };
+
   Gaia.formatDate = function (iso, style = 'long') {
     if (!iso) return '';
     const date = new Date(iso);
@@ -47,7 +142,10 @@
   };
 
   Gaia.readingTime = function (content) {
-    const words = String(content || '').trim().split(/\s+/).filter(Boolean).length;
+    const text = String(content || '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ');
+    const words = text.trim().split(/\s+/).filter(Boolean).length;
     return Math.max(1, Math.round(words / 190));
   };
 
@@ -112,7 +210,7 @@
     const url = Gaia.articleUrl(article.id);
     const title = Gaia.escapeHtml(article.title);
     const summary = Gaia.escapeHtml(article.summary || '');
-    const author = Gaia.escapeHtml(article.author || 'Redação GaiaCity');
+    const author = Gaia.escapeHtml(article.author || 'Redação Raízes do Desporto');
     const category = Gaia.escapeHtml(article.category || 'Geral');
     const dateIso = article.publishedAt || article.createdAt;
     const dateLabel = Gaia.formatDate(dateIso, 'short');
@@ -167,15 +265,14 @@
       <div class="topbar">
         <div class="container topbar-inner">
           <span>${Gaia.formatToday()}</span>
-          <span class="topbar-tag">Edição digital · GaiaCity</span>
+          <span class="topbar-tag">Edição digital · Raízes do Desporto</span>
         </div>
       </div>
       <header class="site-header" id="site-header-el">
         <div class="container header-inner">
-          <a href="/" class="brand" aria-label="GaiaCity — Página inicial">
-            <img src="/images/logo.svg" alt="" class="brand-logo">
+          <a href="/" class="brand" aria-label="Raízes do Desporto — Página inicial">
+            <img src="/images/logo.png" alt="Raízes do Desporto" class="brand-logo">
             <span class="brand-text">
-              <span class="brand-name">GAIA<em>CITY</em></span>
               <span class="brand-tag">Notícias &amp; Reportagens</span>
             </span>
           </a>
@@ -262,14 +359,10 @@
       <footer class="site-footer">
         <div class="container footer-grid">
           <div class="footer-brand">
-            <a href="/" class="brand" aria-label="GaiaCity — Página inicial">
-              <img src="/images/logo.svg" alt="" class="brand-logo">
-              <span class="brand-text">
-                <span class="brand-name">GAIA<em>CITY</em></span>
-                <span class="brand-tag">Notícias &amp; Reportagens</span>
-              </span>
+            <a href="/" class="brand" aria-label="Raízes do Desporto — Página inicial">
+              <img src="/images/logo-white.png" alt="Raízes do Desporto" class="brand-logo">
             </a>
-            <p>Jornalismo de proximidade para quem vive GaiaCity. Notícias, reportagens e histórias que marcam a cidade, todos os dias.</p>
+            <p>Notícias, reportagens e histórias do desporto. Toda a atualidade desportiva, todos os dias.</p>
           </div>
           <div class="footer-col">
             <h4>Secções</h4>
@@ -293,14 +386,14 @@
           <div class="footer-col">
             <h4>Contactos</h4>
             <ul>
-              <li><a href="mailto:redacao@gaiacity.pt">redacao@gaiacity.pt</a></li>
-              <li><a href="mailto:publicidade@gaiacity.pt">publicidade@gaiacity.pt</a></li>
+              <li><a href="mailto:redacao@raizesdodesporto.pt">redacao@raizesdodesporto.pt</a></li>
+              <li><a href="mailto:publicidade@raizesdodesporto.pt">publicidade@raizesdodesporto.pt</a></li>
               <li><a href="/admin">Área de Administração</a></li>
             </ul>
           </div>
         </div>
         <div class="container footer-bottom">
-          <span>© ${year} GaiaCity Notícias. Todos os direitos reservados.</span>
+          <span>© ${year} Raízes do Desporto. Todos os direitos reservados.</span>
           <span>Projeto editorial independente</span>
           <a class="footer-admin-link" href="/admin">Acesso reservado à redação</a>
         </div>

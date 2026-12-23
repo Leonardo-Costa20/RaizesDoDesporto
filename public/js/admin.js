@@ -28,6 +28,312 @@
   const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
   const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.3 6.3A17.4 17.4 0 0 0 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1"/></svg>';
 
+  /* ------------------------------------------------------------------ */
+  /* Editor de conteúdo rico                                             */
+  /* ------------------------------------------------------------------ */
+
+  function getEditor() {
+    return $('f-content-editor');
+  }
+
+  function isHtmlContent(value) {
+    return /<\/?[a-z][a-z0-9]*\b[^>]*>/i.test(String(value || ''));
+  }
+
+  function legacyContentToHtml(text) {
+    const blocks = String(text || '')
+      .replace(/\r\n/g, '\n')
+      .split(/\n{2,}/)
+      .map((block) => block.trim())
+      .filter(Boolean);
+
+    return blocks.map((block) => {
+      if (block.startsWith('## ')) return `<h2>${escape(block.slice(3).trim())}</h2>`;
+      if (block.startsWith('### ')) return `<h3>${escape(block.slice(4).trim())}</h3>`;
+      if (block.startsWith('> ')) {
+        return `<blockquote>${escape(block.replace(/^> ?/gm, '')).replace(/\n/g, '<br>')}</blockquote>`;
+      }
+      return `<p>${escape(block).replace(/\n/g, '<br>')}</p>`;
+    }).join('');
+  }
+
+  function updateEditorEmptyState() {
+    const editor = getEditor();
+    if (!editor) return;
+    const empty = !editor.textContent.replace(/\u00a0/g, ' ').trim();
+    editor.classList.toggle('is-empty', empty);
+  }
+
+  function setEditorContent(content) {
+    const editor = getEditor();
+    if (!editor) return;
+    const raw = String(content || '');
+    if (!raw.trim()) {
+      editor.innerHTML = '';
+    } else if (isHtmlContent(raw)) {
+      editor.innerHTML = Gaia.sanitizeHtml(raw);
+    } else {
+      editor.innerHTML = legacyContentToHtml(raw);
+    }
+    updateEditorEmptyState();
+    updateToolbarState();
+  }
+
+  function getEditorHtml() {
+    const editor = getEditor();
+    if (!editor) return '';
+    if (!editor.textContent.replace(/\u00a0/g, ' ').trim()) return '';
+    return Gaia.sanitizeHtml(editor.innerHTML);
+  }
+
+  function selectionInsideEditor() {
+    const editor = getEditor();
+    const selection = window.getSelection();
+    if (!editor || !selection || !selection.rangeCount) return null;
+    const range = selection.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return null;
+    return { selection, range };
+  }
+
+  function focusEditor() {
+    const editor = getEditor();
+    if (editor) editor.focus();
+  }
+
+  function findFontSizeNode(node) {
+    const editor = getEditor();
+    if (!node) return null;
+    if (node.nodeType === 3) node = node.parentElement;
+    while (node && node !== editor) {
+      if (node.nodeType === 1 && node.style && node.style.fontSize) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  function applyFontSize(px) {
+    const editor = getEditor();
+    if (!editor) return;
+    focusEditor();
+    const current = selectionInsideEditor();
+    if (!current) return;
+    const { selection, range } = current;
+    const collapsed = range.collapsed;
+
+    document.execCommand('fontSize', false, '7');
+    const fonts = Array.from(editor.querySelectorAll('font[size="7"]'));
+    if (!fonts.length) return;
+
+    const spans = fonts.map((font) => {
+      const span = document.createElement('span');
+      span.style.fontSize = `${px}px`;
+      while (font.firstChild) span.appendChild(font.firstChild);
+      font.replaceWith(span);
+      return span;
+    });
+
+    const nextRange = document.createRange();
+    if (collapsed) {
+      const target = spans[spans.length - 1];
+      nextRange.setStart(target, target.childNodes.length);
+      nextRange.collapse(true);
+    } else {
+      nextRange.setStartBefore(spans[0]);
+      nextRange.setEndAfter(spans[spans.length - 1]);
+    }
+    selection.removeAllRanges();
+    selection.addRange(nextRange);
+    updateToolbarState();
+  }
+
+  function setBlock(tag) {
+    focusEditor();
+    const current = selectionInsideEditor();
+    if (!current) return;
+    const editor = getEditor();
+    const selection = window.getSelection();
+    const anchor = selection.anchorNode;
+    const element = anchor && (anchor.nodeType === 1 ? anchor : anchor.parentElement);
+    const found = element && editor.contains(element)
+      ? element.closest('p, div, h2, h3, blockquote')
+      : null;
+    const existing = found && editor.contains(found) ? found.tagName.toLowerCase() : '';
+    const nextTag = tag === 'blockquote' && existing === 'blockquote' ? 'p' : tag;
+    document.execCommand('formatBlock', false, nextTag);
+    updateToolbarState();
+  }
+
+  function insertLink() {
+    const current = selectionInsideEditor();
+    if (!current || current.range.collapsed) {
+      Gaia.toast('Selecione primeiro o texto que quer transformar em link.');
+      return;
+    }
+    const input = window.prompt('Endereço do link:', 'https://');
+    if (input === null) return;
+    let url = input.trim();
+    if (!url) return;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith('/') && !url.startsWith('#')) {
+      url = `https://${url}`;
+    }
+    if (!/^(https?:|mailto:|\/(?!\/)|#)/i.test(url)) {
+      Gaia.toast('Endereço inválido. Use http://, https:// ou mailto:.');
+      return;
+    }
+    focusEditor();
+    document.execCommand('createLink', false, url);
+    updateToolbarState();
+  }
+
+  function updateToolbarState() {
+    const toolbar = $('rich-toolbar');
+    if (!toolbar) return;
+    const active = selectionInsideEditor() !== null;
+    const editor = getEditor();
+
+    toolbar.querySelectorAll('[data-command]').forEach((button) => {
+      const command = button.dataset.command;
+      if (['undo', 'redo', 'removeFormat', 'unlink'].includes(command)) {
+        button.classList.remove('active');
+        return;
+      }
+      let state = false;
+      try {
+        if (command === 'formatBlock') {
+          state = active && document.queryCommandValue('formatBlock').toLowerCase() === (button.dataset.value || 'blockquote');
+        } else {
+          state = active && document.queryCommandState(command);
+        }
+      } catch {
+        state = false;
+      }
+      button.classList.toggle('active', state);
+    });
+
+    const blockSelect = $('rich-block');
+    if (blockSelect) {
+      let block = 'p';
+      if (active) {
+        try {
+          const value = document.queryCommandValue('formatBlock').toLowerCase();
+          if (['h2', 'h3', 'blockquote'].includes(value)) block = value;
+        } catch {
+          block = 'p';
+        }
+      }
+      blockSelect.value = block;
+    }
+
+    const sizeSelect = $('rich-size');
+    if (sizeSelect) {
+      let size = '';
+      if (active && editor) {
+        const selection = window.getSelection();
+        const range = selection.getRangeAt(0);
+        let startNode = range.startContainer;
+        if (startNode.nodeType === 1) {
+          const child = startNode.childNodes[range.startOffset] || startNode.childNodes[range.startOffset - 1];
+          if (child) {
+            if (child.nodeType === 1) startNode = child;
+            else if (child.nodeType === 3) startNode = child.parentElement;
+          }
+        }
+        const sizeNode = findFontSizeNode(startNode);
+        if (sizeNode) {
+          const px = parseInt(sizeNode.style.fontSize, 10);
+          if (px) size = String(px);
+        }
+      }
+      sizeSelect.value = size;
+    }
+  }
+
+  function setupRichEditor() {
+    const editor = getEditor();
+    const toolbar = $('rich-toolbar');
+    if (!editor || !toolbar) return;
+
+    try {
+      document.execCommand('styleWithCSS', false, false);
+      document.execCommand('defaultParagraphSeparator', false, 'p');
+    } catch {
+      /* Comandos opcionais. */
+    }
+    editor.classList.add('is-empty');
+
+    const run = (command, value = null) => {
+      focusEditor();
+      try {
+        document.execCommand(command, false, value);
+      } catch {
+        /* Comando não suportado pelo navegador. */
+      }
+      updateEditorEmptyState();
+      updateToolbarState();
+    };
+
+    editor.addEventListener('input', () => {
+      updateEditorEmptyState();
+      updateToolbarState();
+    });
+    editor.addEventListener('keyup', updateToolbarState);
+    editor.addEventListener('mouseup', updateToolbarState);
+    editor.addEventListener('focus', updateToolbarState);
+    editor.addEventListener('paste', (event) => {
+      const data = event.clipboardData;
+      if (!data) return;
+      event.preventDefault();
+      const html = data.getData('text/html');
+      const text = data.getData('text/plain');
+      if (html) {
+        run('insertHTML', Gaia.sanitizeHtml(html));
+      } else if (text) {
+        const safeText = escape(text).replace(/\r\n/g, '\n').replace(/\n/g, '<br>');
+        run('insertHTML', safeText);
+      }
+    });
+
+    toolbar.addEventListener('mousedown', (event) => {
+      if (event.target.closest('button')) event.preventDefault();
+    });
+
+    toolbar.querySelectorAll('button').forEach((button) => {
+      button.addEventListener('click', () => {
+        const { command, action, value } = button.dataset;
+        if (action === 'link') {
+          insertLink();
+          return;
+        }
+        if (!command) return;
+        if (command === 'formatBlock') {
+          setBlock(value || 'blockquote');
+          return;
+        }
+        run(command);
+      });
+    });
+
+    const blockSelect = $('rich-block');
+    if (blockSelect) {
+      blockSelect.addEventListener('change', (event) => {
+        setBlock(event.target.value);
+        focusEditor();
+      });
+    }
+
+    const sizeSelect = $('rich-size');
+    if (sizeSelect) {
+      sizeSelect.addEventListener('change', (event) => {
+        const size = Number(event.target.value);
+        if (!size) return;
+        applyFontSize(size);
+        focusEditor();
+      });
+    }
+
+    document.addEventListener('selectionchange', updateToolbarState);
+  }
+
   function handleError(error) {
     if (error && error.status === 401) {
       closeModal();
@@ -43,21 +349,57 @@
   /* Login / sessão                                                      */
   /* ------------------------------------------------------------------ */
 
+  function clearAuthErrors() {
+    ['login-error', 'register-error'].forEach((id) => {
+      const error = $(id);
+      if (error) {
+        error.hidden = true;
+        error.textContent = '';
+      }
+    });
+  }
+
+  function switchAuthMode(mode) {
+    const isRegister = mode === 'register';
+    $('login-form').hidden = isRegister;
+    $('register-form').hidden = !isRegister;
+    $('tab-login').classList.toggle('active', !isRegister);
+    $('tab-register').classList.toggle('active', isRegister);
+    $('tab-login').setAttribute('aria-selected', String(!isRegister));
+    $('tab-register').setAttribute('aria-selected', String(isRegister));
+    clearAuthErrors();
+    window.setTimeout(() => {
+      const input = $(isRegister ? 'register-name' : 'login-identifier');
+      if (input) input.focus();
+    }, 40);
+  }
+
+  function renderCurrentUser(user) {
+    const mount = $('sidebar-user');
+    if (!mount) return;
+    if (!user) {
+      mount.hidden = true;
+      mount.innerHTML = '';
+      return;
+    }
+    mount.hidden = false;
+    mount.innerHTML = `<strong>${escape(user.name || '')}</strong><small>${escape(user.email || '')}</small>`;
+  }
+
   function showLogin() {
     $('app-view').hidden = true;
     $('login-view').hidden = false;
-    const error = $('login-error');
-    error.hidden = true;
-    error.textContent = '';
-    const form = $('login-form');
-    if (form) form.reset();
-    window.setTimeout(() => {
-      const input = $('login-password');
-      if (input) input.focus();
-    }, 60);
+    clearAuthErrors();
+    const loginForm = $('login-form');
+    const registerForm = $('register-form');
+    if (loginForm) loginForm.reset();
+    if (registerForm) registerForm.reset();
+    renderCurrentUser(null);
+    switchAuthMode('login');
   }
 
-  async function enterApp() {
+  async function enterApp(user) {
+    renderCurrentUser(user);
     $('login-view').hidden = true;
     $('app-view').hidden = false;
     await loadArticles();
@@ -66,16 +408,24 @@
 
   async function handleLogin(event) {
     event.preventDefault();
-    const input = $('login-password');
+    const identifierInput = $('login-identifier');
+    const passwordInput = $('login-password');
     const errorEl = $('login-error');
     const button = $('login-submit');
-    const password = input.value;
+    const identifier = identifierInput.value.trim();
+    const password = passwordInput.value;
     errorEl.hidden = true;
 
+    if (!identifier) {
+      errorEl.textContent = 'Introduza o seu nome ou email.';
+      errorEl.hidden = false;
+      identifierInput.focus();
+      return;
+    }
     if (!password) {
       errorEl.textContent = 'Introduza a palavra-passe.';
       errorEl.hidden = false;
-      input.focus();
+      passwordInput.focus();
       return;
     }
 
@@ -83,16 +433,67 @@
     button.disabled = true;
     button.textContent = 'A entrar...';
     try {
-      await Gaia.api('/api/auth/login', {
+      const result = await Gaia.api('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ password })
+        body: JSON.stringify({ identifier, password })
       });
       $('login-form').reset();
-      await enterApp();
+      await enterApp(result && result.user);
     } catch (error) {
       errorEl.textContent = error.message;
       errorEl.hidden = false;
-      input.select();
+      passwordInput.select();
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
+  async function handleRegister(event) {
+    event.preventDefault();
+    const nameInput = $('register-name');
+    const emailInput = $('register-email');
+    const passwordInput = $('register-password');
+    const errorEl = $('register-error');
+    const button = $('register-submit');
+    const name = nameInput.value.trim();
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+    errorEl.hidden = true;
+
+    if (name.length < 2) {
+      errorEl.textContent = 'Introduza um nome com pelo menos 2 caracteres.';
+      errorEl.hidden = false;
+      nameInput.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errorEl.textContent = 'Introduza um email válido.';
+      errorEl.hidden = false;
+      emailInput.focus();
+      return;
+    }
+    if (password.length < 6) {
+      errorEl.textContent = 'A palavra-passe deve ter pelo menos 6 caracteres.';
+      errorEl.hidden = false;
+      passwordInput.focus();
+      return;
+    }
+
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'A criar conta...';
+    try {
+      const result = await Gaia.api('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password })
+      });
+      $('register-form').reset();
+      await enterApp(result && result.user);
+      Gaia.toast('Conta criada com sucesso.');
+    } catch (error) {
+      errorEl.textContent = error.message;
+      errorEl.hidden = false;
     } finally {
       button.disabled = false;
       button.textContent = original;
@@ -216,7 +617,7 @@
   function rowHtml(article, mode) {
     const id = escape(article.id);
     const title = escape(article.title);
-    const author = escape(article.author || 'Redação GaiaCity');
+    const author = escape(article.author || 'Redação Raízes do Desporto');
     const category = escape(article.category || 'Geral');
     const type = article.type === 'reportagem' ? 'reportagem' : 'noticia';
     const typeLabel = type === 'reportagem' ? 'Reportagem' : 'Notícia';
@@ -475,13 +876,14 @@
 
   function resetEditorForm() {
     $('editor-form').reset();
-    $('f-author').value = 'Redação GaiaCity';
+    $('f-author').value = 'Redação Raízes do Desporto';
     $('f-type').value = 'noticia';
     $('f-status').value = 'draft';
     $('f-published').value = '';
     $('f-featured').checked = false;
     $('f-image').value = '';
     $('f-video').value = '';
+    setEditorContent('');
     $('title-count').textContent = '0';
     $('upload-status').textContent = '';
     $('editor-error').hidden = true;
@@ -504,7 +906,7 @@
       }
       $('f-title').value = article.title || '';
       $('f-summary').value = article.summary || '';
-      $('f-content').value = article.content || '';
+      setEditorContent(article.content || '');
       $('f-type').value = article.type || 'noticia';
       $('f-category').value = article.category || '';
       $('f-status').value = article.status || 'draft';
@@ -512,7 +914,7 @@
       $('f-featured').checked = Boolean(article.featured);
       $('f-image').value = article.image || '';
       $('f-video').value = article.video || '';
-      $('f-author').value = article.author || 'Redação GaiaCity';
+      $('f-author').value = article.author || 'Redação Raízes do Desporto';
       $('title-count').textContent = String((article.title || '').length);
       $('editor-heading').textContent = 'Editar conteúdo';
       $('editor-subheading').textContent = article.status === 'published'
@@ -579,15 +981,17 @@
     errorBox.hidden = true;
 
     const title = $('f-title').value.trim();
-    const content = $('f-content').value.trim();
+    const editor = getEditor();
+    const content = getEditorHtml();
+    const plainContent = editor ? editor.textContent.replace(/\u00a0/g, ' ').trim() : '';
     if (title.length < 3) {
       showEditorError('O título deve ter pelo menos 3 caracteres.');
       $('f-title').focus();
       return;
     }
-    if (content.length < 10) {
+    if (plainContent.length < 10) {
       showEditorError('O conteúdo deve ter pelo menos 10 caracteres.');
-      $('f-content').focus();
+      if (editor) editor.focus();
       return;
     }
 
@@ -598,7 +1002,7 @@
       content,
       type: $('f-type').value,
       category: $('f-category').value.trim() || 'Geral',
-      author: $('f-author').value.trim() || 'Redação GaiaCity',
+      author: $('f-author').value.trim() || 'Redação Raízes do Desporto',
       status: $('f-status').value,
       featured: $('f-featured').checked,
       image: $('f-image').value.trim(),
@@ -699,7 +1103,13 @@
   /* ------------------------------------------------------------------ */
 
   function bindEvents() {
+    setupRichEditor();
+
     $('login-form').addEventListener('submit', handleLogin);
+    $('register-form').addEventListener('submit', handleRegister);
+    document.querySelectorAll('.auth-tab').forEach((tab) => {
+      tab.addEventListener('click', () => switchAuthMode(tab.dataset.authMode));
+    });
     $('password-toggle').addEventListener('click', togglePasswordVisibility);
     $('logout-btn').addEventListener('click', handleLogout);
 
@@ -815,6 +1225,7 @@
     try {
       const session = await Gaia.api('/api/auth/me');
       if (session.authenticated) {
+        renderCurrentUser(session.user);
         $('login-view').hidden = true;
         $('app-view').hidden = false;
         await loadArticles();

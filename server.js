@@ -9,12 +9,12 @@ const { seedArticles } = require('./seed');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'ADMIN';
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
 const ARTICLES_FILE = path.join(DATA_DIR, 'articles.json');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const UPLOAD_DIR = path.join(PUBLIC_DIR, 'uploads');
 
 const SESSION_COOKIE = 'gaia_admin';
@@ -23,6 +23,20 @@ const MAX_JSON_BYTES = 1_500_000;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const VALID_TYPES = new Set(['noticia', 'reportagem']);
 const VALID_STATUS = new Set(['published', 'draft']);
+
+const ALLOWED_HTML_TAGS = new Set([
+  'p', 'div', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del',
+  'h2', 'h3', 'h4', 'blockquote', 'ul', 'ol', 'li', 'a', 'span', 'sub',
+  'sup', 'code', 'pre', 'hr'
+]);
+const BLOCKED_HTML_TAGS = [
+  'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template',
+  'noscript', 'head', 'title', 'meta', 'link', 'form', 'input', 'button',
+  'textarea', 'select', 'option', 'canvas', 'audio', 'video', 'source'
+];
+const FONT_SIZE_KEYWORDS = new Set([
+  'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large', 'xxx-large'
+]);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -47,7 +61,9 @@ const UPLOAD_TYPES = {
 };
 
 let articles = [];
+let users = [];
 let writeQueue = Promise.resolve();
+let usersWriteQueue = Promise.resolve();
 const sessions = new Map();
 const loginAttempts = new Map();
 
@@ -68,6 +84,16 @@ async function initData() {
     articles = seedArticles();
     await persist();
   }
+
+  try {
+    const raw = await fsp.readFile(USERS_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error('Formato inválido');
+    users = parsed;
+  } catch {
+    users = [];
+    await persistUsers();
+  }
 }
 
 function persist() {
@@ -82,6 +108,20 @@ function persist() {
       console.error('Erro ao guardar dados:', error);
     });
   return writeQueue;
+}
+
+function persistUsers() {
+  const snapshot = JSON.stringify(users, null, 2);
+  usersWriteQueue = usersWriteQueue
+    .then(async () => {
+      const tmp = `${USERS_FILE}.tmp`;
+      await fsp.writeFile(tmp, snapshot, 'utf8');
+      await fsp.rename(tmp, USERS_FILE);
+    })
+    .catch((error) => {
+      console.error('Erro ao guardar contas:', error);
+    });
+  return usersWriteQueue;
 }
 
 /* ------------------------------------------------------------------ */
@@ -174,32 +214,59 @@ async function readJson(req) {
 /* Auth                                                                */
 /* ------------------------------------------------------------------ */
 
-function passwordDigest(value) {
-  return crypto.createHash('sha256').update(String(value)).digest();
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return { passwordSalt: salt, passwordHash: derived };
 }
 
-function checkPassword(password) {
-  const expected = passwordDigest(ADMIN_PASSWORD);
-  const actual = passwordDigest(password);
-  return crypto.timingSafeEqual(expected, actual);
+function verifyPassword(password, user) {
+  if (!user || !user.passwordSalt || !user.passwordHash) return false;
+  try {
+    const expected = Buffer.from(user.passwordHash, 'hex');
+    const actual = crypto.scryptSync(String(password), user.passwordSalt, 64);
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  } catch {
+    return false;
+  }
 }
 
-function createSession() {
+function normalizeEmail(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function normalizeName(value) {
+  return String(value || '').trim().replace(/\s+/g, ' ');
+}
+
+function publicUser(user) {
+  return { id: user.id, name: user.name, email: user.email };
+}
+
+function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, { expiresAt: Date.now() + SESSION_TTL_MS });
+  sessions.set(token, { userId, expiresAt: Date.now() + SESSION_TTL_MS });
   return token;
 }
 
-function isAuthenticated(req) {
+function getSessionUser(req) {
   const token = parseCookies(req)[SESSION_COOKIE];
-  if (!token) return false;
+  if (!token) return null;
   const session = sessions.get(token);
-  if (!session) return false;
+  if (!session) return null;
   if (session.expiresAt < Date.now()) {
     sessions.delete(token);
-    return false;
+    return null;
   }
-  return true;
+  const user = users.find((item) => item.id === session.userId);
+  if (!user) {
+    sessions.delete(token);
+    return null;
+  }
+  return user;
+}
+
+function isAuthenticated(req) {
+  return Boolean(getSessionUser(req));
 }
 
 function requireAuth(req, res) {
@@ -255,6 +322,128 @@ function cleanString(value, maxLength) {
   return String(value).trim().slice(0, maxLength);
 }
 
+function decodeAttribute(value) {
+  return String(value || '')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&');
+}
+
+function escapeAttribute(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function sanitizeInlineStyle(value) {
+  const kept = [];
+  String(value || '').split(';').forEach((declaration) => {
+    const index = declaration.indexOf(':');
+    if (index === -1) return;
+    const property = declaration.slice(0, index).trim().toLowerCase();
+    const propertyValue = declaration.slice(index + 1).trim().toLowerCase();
+    if (property === 'text-align' && ['left', 'center', 'right', 'justify'].includes(propertyValue)) {
+      kept.push(`text-align: ${propertyValue}`);
+    } else if (property === 'font-size') {
+      const match = propertyValue.match(/^(\d{1,2}(?:\.\d+)?)px$/);
+      if (match && Number(match[1]) >= 10 && Number(match[1]) <= 72) {
+        kept.push(`font-size: ${match[1]}px`);
+      } else if (FONT_SIZE_KEYWORDS.has(propertyValue)) {
+        kept.push(`font-size: ${propertyValue}`);
+      }
+    }
+  });
+  return kept.join('; ');
+}
+
+function safeHref(value) {
+  const href = String(value || '').trim().replace(/[\u0000-\u001f\u007f]+/g, '');
+  if (!href) return '';
+  if (/^(https?:|mailto:)/i.test(href)) return href;
+  if (/^(\/(?!\/)|#|\?)/.test(href)) return href;
+  return '';
+}
+
+function parseHtmlAttributes(raw) {
+  const attrs = {};
+  const regex = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  let match;
+  while ((match = regex.exec(raw))) {
+    const name = match[1].toLowerCase();
+    const value = decodeAttribute(match[2] ?? match[3] ?? match[4] ?? '');
+    if (!(name in attrs)) attrs[name] = value;
+  }
+  return attrs;
+}
+
+function sanitizeHtml(html) {
+  const blockedPattern = BLOCKED_HTML_TAGS.join('|');
+  const blockedContent = new RegExp(`<(${blockedPattern})\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>`, 'gi');
+  const blockedTag = new RegExp(`<\\/?(?:${blockedPattern})\\b[^>]*>`, 'gi');
+
+  let output = String(html || '');
+  let previous;
+  let guard = 0;
+  do {
+    previous = output;
+    output = output
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(blockedContent, '')
+      .replace(blockedTag, '');
+    guard += 1;
+  } while (output !== previous && guard < 12);
+
+  guard = 0;
+  do {
+    previous = output;
+    output = output.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (match, rawTag, rawAttrs) => {
+      const tag = rawTag.toLowerCase();
+      const closing = /^<\//.test(match);
+      if (!ALLOWED_HTML_TAGS.has(tag)) return '';
+      if (closing) return `</${tag}>`;
+      if (tag === 'br' || tag === 'hr') return `<${tag}>`;
+
+      const attrs = parseHtmlAttributes(rawAttrs || '');
+      let result = `<${tag}`;
+      if (tag === 'a' && attrs.href) {
+        const href = safeHref(attrs.href);
+        if (href) {
+          result += ` href="${escapeAttribute(href)}"`;
+          if (/^https?:/i.test(href)) result += ' target="_blank" rel="noopener noreferrer"';
+        }
+      }
+
+      let style = sanitizeInlineStyle(attrs.style || '');
+      const align = String(attrs.align || '').toLowerCase();
+      if (['left', 'center', 'right', 'justify'].includes(align) && !/text-align/i.test(style)) {
+        style = style ? `text-align: ${align}; ${style}` : `text-align: ${align}`;
+      }
+      if (style) result += ` style="${escapeAttribute(style)}"`;
+      result += '>';
+      return result;
+    });
+    guard += 1;
+  } while (output !== previous && guard < 12);
+
+  return output;
+}
+
+function htmlToPlainText(html) {
+  return String(html || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&')
+    .trim();
+}
+
 function normalizeArticle(payload, existing) {
   const errors = [];
   const base = existing || {};
@@ -263,13 +452,16 @@ function normalizeArticle(payload, existing) {
   if (title.length < 3) errors.push('O título deve ter pelo menos 3 caracteres.');
 
   const summary = cleanString(payload.summary, 600);
-  const content = cleanString(payload.content, 120000);
-  if (content.length < 10) errors.push('O conteúdo deve ter pelo menos 10 caracteres.');
+  const rawContent = cleanString(payload.content, 250000);
+  const isHtml = /<\/?[a-z][a-z0-9]*\b[^>]*>/i.test(rawContent);
+  const content = isHtml ? sanitizeHtml(rawContent) : rawContent;
+  const plainContent = isHtml ? htmlToPlainText(content) : content;
+  if (plainContent.length < 10) errors.push('O conteúdo deve ter pelo menos 10 caracteres.');
 
   const type = VALID_TYPES.has(payload.type) ? payload.type : base.type || 'noticia';
   const status = VALID_STATUS.has(payload.status) ? payload.status : base.status || 'draft';
   const category = cleanString(payload.category, 50) || base.category || 'Geral';
-  const author = cleanString(payload.author, 80) || base.author || 'Redação GaiaCity';
+  const author = cleanString(payload.author, 80) || base.author || 'Redação Raízes do Desporto';
 
   let image = payload.image !== undefined ? cleanString(payload.image, 2000) : base.image || '';
   if (image && !/^https?:\/\//i.test(image) && !/^\/(?!\/)/.test(image)) {
@@ -334,21 +526,66 @@ async function handleApi(req, res, url) {
   const method = req.method || 'GET';
 
   /* --- Auth --- */
+  if (pathname === '/api/auth/register' && method === 'POST') {
+    const ip = getClientIp(req);
+    if (isRateLimited(ip)) {
+      return sendError(res, 429, 'Demasiadas tentativas. Tente novamente dentro de alguns minutos.');
+    }
+    const body = await readJson(req);
+    const name = normalizeName(body.name).slice(0, 80);
+    const email = normalizeEmail(body.email).slice(0, 120);
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (name.length < 2) {
+      return sendError(res, 400, 'Introduza um nome com pelo menos 2 caracteres.');
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return sendError(res, 400, 'Introduza um email válido.');
+    }
+    if (password.length < 6) {
+      return sendError(res, 400, 'A palavra-passe deve ter pelo menos 6 caracteres.');
+    }
+    if (users.some((user) => user.email === email)) {
+      return sendError(res, 409, 'Já existe uma conta com este email.');
+    }
+    if (users.some((user) => user.name.toLowerCase() === name.toLowerCase())) {
+      return sendError(res, 409, 'Já existe uma conta com este nome.');
+    }
+
+    const user = {
+      id: crypto.randomUUID(),
+      name,
+      email,
+      ...hashPassword(password),
+      createdAt: new Date().toISOString()
+    };
+    users.push(user);
+    await persistUsers();
+    loginAttempts.delete(ip);
+    const token = createSession(user.id);
+    res.setHeader('Set-Cookie', sessionCookie(token, SESSION_TTL_MS / 1000));
+    return sendJson(res, 201, { authenticated: true, user: publicUser(user) });
+  }
+
   if (pathname === '/api/auth/login' && method === 'POST') {
     const ip = getClientIp(req);
     if (isRateLimited(ip)) {
       return sendError(res, 429, 'Demasiadas tentativas. Tente novamente dentro de alguns minutos.');
     }
     const body = await readJson(req);
+    const identifier = normalizeName(body.identifier || body.name || body.email).slice(0, 120);
     const password = typeof body.password === 'string' ? body.password : '';
-    if (!password || !checkPassword(password)) {
+    const user = identifier
+      ? users.find((item) => item.email === normalizeEmail(identifier) || item.name.toLowerCase() === identifier.toLowerCase())
+      : null;
+    if (!identifier || !password || !user || !verifyPassword(password, user)) {
       registerFailedLogin(ip);
-      return sendError(res, 401, 'Palavra-passe incorreta.');
+      return sendError(res, 401, 'Nome/email ou palavra-passe incorretos.');
     }
     loginAttempts.delete(ip);
-    const token = createSession();
+    const token = createSession(user.id);
     res.setHeader('Set-Cookie', sessionCookie(token, SESSION_TTL_MS / 1000));
-    return sendJson(res, 200, { authenticated: true });
+    return sendJson(res, 200, { authenticated: true, user: publicUser(user) });
   }
 
   if (pathname === '/api/auth/logout' && method === 'POST') {
@@ -359,7 +596,10 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/auth/me' && method === 'GET') {
-    return sendJson(res, 200, { authenticated: isAuthenticated(req) });
+    const user = getSessionUser(req);
+    return sendJson(res, 200, user
+      ? { authenticated: true, user: publicUser(user) }
+      : { authenticated: false, user: null });
   }
 
   /* --- Public articles --- */
@@ -376,7 +616,7 @@ async function handleApi(req, res, url) {
     if (featured === 'true') list = list.filter((article) => article.featured);
     if (query) {
       list = list.filter((article) =>
-        [article.title, article.summary, article.category, article.author, article.content]
+        [article.title, article.summary, article.category, article.author, htmlToPlainText(article.content)]
           .join(' ')
           .toLowerCase()
           .includes(query)
@@ -606,10 +846,9 @@ const server = http.createServer(async (req, res) => {
 initData()
   .then(() => {
     server.listen(PORT, HOST, () => {
-      console.log(`\n  GaiaCity Notícias`);
+      console.log(`\n  Raízes do Desporto`);
       console.log(`  Site público:  http://localhost:${PORT}`);
-      console.log(`  Administração: http://localhost:${PORT}/admin`);
-      console.log(`  Palavra-passe admin: ${process.env.ADMIN_PASSWORD ? '(definida em ADMIN_PASSWORD)' : ADMIN_PASSWORD}\n`);
+      console.log(`  Administração: http://localhost:${PORT}/admin\n`);
     });
   })
   .catch((error) => {

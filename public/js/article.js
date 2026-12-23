@@ -10,7 +10,12 @@
   }
 
   function renderContent(text) {
-    const blocks = String(text || '')
+    const raw = String(text || '');
+    if (/<\/?[a-z][a-z0-9]*\b[^>]*>/i.test(raw)) {
+      return `<div class="article-rich">${window.Gaia.sanitizeHtml(raw)}</div>`;
+    }
+
+    const blocks = raw
       .replace(/\r\n/g, '\n')
       .split(/\n{2,}/)
       .map((block) => block.trim())
@@ -136,7 +141,7 @@
             <div class="article-meta">
               <span class="article-author">
                 <span class="author-avatar">${escape(window.Gaia.initials(article.author))}</span>
-                ${escape(article.author || 'Redação GaiaCity')}
+                ${escape(article.author || 'Redação Raízes do Desporto')}
               </span>
               <span class="dot"></span>
               <time datetime="${escape(dateIso || '')}">${dateLabel}</time>
@@ -265,7 +270,7 @@
     try {
       const article = await window.Gaia.api(`/api/articles/${encodeURIComponent(id)}`);
       renderArticle(root, article);
-      document.title = `${article.title} — GaiaCity`;
+      document.title = `${article.title} — Raízes do Desporto`;
       const meta = document.querySelector('meta[name="description"]');
       if (meta) meta.content = article.summary || article.title;
       renderRelated(article);

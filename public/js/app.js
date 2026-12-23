@@ -70,7 +70,7 @@
           <h1><a href="${mainUrl}">${window.Gaia.escapeHtml(main.title)}</a></h1>
           ${main.summary ? `<p>${window.Gaia.escapeHtml(main.summary)}</p>` : ''}
           <div class="hero-meta">
-            <strong>${window.Gaia.escapeHtml(main.author || 'Redação GaiaCity')}</strong>
+            <strong>${window.Gaia.escapeHtml(main.author || 'Redação Raízes do Desporto')}</strong>
             <span class="dot"></span>
             <time datetime="${window.Gaia.escapeHtml(main.publishedAt || main.createdAt || '')}">${mainDate}</time>
             <span class="dot"></span>
@@ -92,37 +92,13 @@
                 </div>
                 <h2><a href="${url}">${window.Gaia.escapeHtml(article.title)}</a></h2>
                 <div class="hero-meta">
-                  <strong>${window.Gaia.escapeHtml(article.author || 'Redação GaiaCity')}</strong>
+                  <strong>${window.Gaia.escapeHtml(article.author || 'Redação Raízes do Desporto')}</strong>
                   <span class="dot"></span>
                   <time datetime="${window.Gaia.escapeHtml(article.publishedAt || article.createdAt || '')}">${window.Gaia.formatDate(article.publishedAt || article.createdAt, 'short')}</time>
                 </div>
               </div>
             </article>`;
         }).join('')}
-      </div>`;
-  }
-
-  function renderTicker() {
-    const ticker = document.getElementById('ticker');
-    if (!ticker) return;
-    if (!state.articles.length) {
-      ticker.hidden = true;
-      return;
-    }
-
-    const items = state.articles.slice(0, 6).map((article) => {
-      const url = window.Gaia.articleUrl(article.id);
-      return `<a class="ticker-item" href="${url}">${window.Gaia.escapeHtml(article.title)}</a>`;
-    }).join('');
-
-    ticker.hidden = false;
-    ticker.innerHTML = `
-      <span class="ticker-label">Última hora</span>
-      <div class="ticker-viewport">
-        <div class="ticker-track">
-          <div class="ticker-group">${items}</div>
-          <div class="ticker-group" aria-hidden="true">${items}</div>
-        </div>
       </div>`;
   }
 
@@ -236,7 +212,7 @@
             <h3><a href="${url}">${window.Gaia.escapeHtml(article.title)}</a></h3>
             ${article.summary ? `<p>${window.Gaia.escapeHtml(article.summary)}</p>` : ''}
             <div class="card-meta">
-              <span>${window.Gaia.escapeHtml(article.author || 'Redação GaiaCity')}</span>
+              <span>${window.Gaia.escapeHtml(article.author || 'Redação Raízes do Desporto')}</span>
               <span class="sep"></span>
               <time datetime="${window.Gaia.escapeHtml(article.publishedAt || article.createdAt || '')}">${date}</time>
             </div>
@@ -316,7 +292,6 @@
       const articles = await window.Gaia.api('/api/articles');
       state.articles = Array.isArray(articles) ? articles : [];
       renderHero();
-      renderTicker();
       renderCategoryChips();
       renderLatest();
       renderReports();
