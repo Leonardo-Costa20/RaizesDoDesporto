@@ -1436,7 +1436,10 @@ h1, h2, h3, h4, p {
   color: #fff;
 }
 
-.rich-select {
+.rich-toolbar select.rich-select {
+  width: auto;
+  min-width: 112px;
+  flex: 0 0 auto;
   height: 30px;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -1449,7 +1452,7 @@ h1, h2, h3, h4, p {
   cursor: pointer;
 }
 
-.rich-select:focus {
+.rich-toolbar select.rich-select:focus {
   border-color: var(--gold);
 }
 
