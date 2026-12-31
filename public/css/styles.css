@@ -1889,3 +1889,35 @@ h1, h2, h3, h4, p {
   }
 
 }
+
+/* Animação de entrada com o logótipo (só na página inicial) */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  pointer-events: none;
+  animation: intro-sair 0.25s ease 0.65s forwards;
+}
+
+.intro img {
+  width: min(320px, 70vw);
+  height: auto;
+  animation: intro-logo 0.45s ease both;
+}
+
+@keyframes intro-logo {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes intro-sair {
+  to { opacity: 0; visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro { display: none; }
+}
