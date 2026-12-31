@@ -12,6 +12,17 @@
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body class="page-home" data-page="home">
+  <div class="intro" id="intro" aria-hidden="true">
+    <img src="/images/logo.png" alt="">
+  </div>
+  <script>
+    // A animação aparece apenas uma vez por visita.
+    try {
+      if (sessionStorage.getItem('introVista')) document.getElementById('intro').remove();
+      else sessionStorage.setItem('introVista', '1');
+    } catch (e) {}
+  </script>
+
   <div id="site-header"></div>
 
   <main>
