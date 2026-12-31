@@ -55,7 +55,7 @@
     const side = selected.slice(1, 3);
     const mainUrl = window.Gaia.articleUrl(main.id);
     const mainDate = window.Gaia.formatDate(main.publishedAt || main.createdAt);
-    const reading = window.Gaia.readingTime(main.summary);
+    const reading = main.readingTime || window.Gaia.readingTime(main.content);
 
     grid.classList.toggle('single', side.length === 0);
     grid.innerHTML = `
