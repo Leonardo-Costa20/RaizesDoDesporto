@@ -228,7 +228,7 @@
             <span class="sep"></span>
             <time datetime="${Gaia.escapeHtml(dateIso || '')}">${dateLabel}</time>
             <span class="sep"></span>
-            <span>${Gaia.readingTime(article.content || article.summary)} min</span>
+            <span>${article.readingTime || Gaia.readingTime(article.content)} min</span>
           </div>
           <h3><a href="${url}">${title}</a></h3>
           ${summary ? `<p>${summary}</p>` : ''}
