@@ -554,7 +554,14 @@ function normalizeArticle(payload, existing) {
 
 function listItem(article) {
   const { content, ...rest } = article;
-  return rest;
+  // A lista não envia o texto completo, por isso o tempo de leitura é calculado aqui.
+  const words = String(content || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return { ...rest, readingTime: Math.max(1, Math.round(words / 190)) };
 }
 
 function sortByPublished(list) {
